@@ -1,0 +1,500 @@
+name: Build and release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  AETHER_REPO: https://github.com/patterniha/Aether.git
+  AETHER_VERSION: 2.5.4
+  AETHER_COMMIT: 84b2eb3c1a7d8f6135c5b1d40bb71baa0ecfaa6c
+  AETHER_FEATURES: tor
+  HEV_TAG: 2.9.3
+  COMPILE_SDK: "37.2"
+  NDK_VERSION: 27.2.12479018
+  BUILD_TOOLS: 37.0.0
+  NATIVE_CACHE_REV: masque-2.2.10-abi4-ui
+  LYREBIRD_GO_VERSION: "1.26.3"
+  LYREBIRD_API_LEVEL: "29"
+  XRAY_REPO: https://github.com/patterniha/AndroidLibXrayLite.git
+  XRAY_COMMIT: f81c7f006959b1f4c5e7745d9b1fffe82ef5a099
+  XRAY_GO_VERSION: 1.27.0
+  GOMOBILE_VERSION: v0.0.0-20261117202452-47699113848a
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Check the signing secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE_BASE64" ] || missing="$missing KEYSTORE_BASE64"
+          [ -n "$KEYSTORE_PASSWORD" ] || missing="$missing KEYSTORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing or empty repository secrets:$missing (Settings > Secrets and variables > Actions)"
+            exit 1
+          fi
+
+      - name: Read the version
+        id: version
+        run: |
+          version="$(sed -n 's/^ *versionName = "\(.*\)"$/\1/p' app/build.gradle.kts | head -n 1)"
+          version_code="$(sed -n 's/^ *versionCode = \([0-9][0-9]*\)$/\1/p' app/build.gradle.kts | head -n 1)"
+          if [ -z "$version" ] || [ -z "$version_code" ]; then
+            echo "::error::versionName or versionCode not found in app/build.gradle.kts"
+            exit 1
+          fi
+          echo "name=$version" >> "$GITHUB_OUTPUT"
+          echo "code=$version_code" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up the Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install the SDK platform, build tools and NDK
+        run: |
+          set -eu
+          sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          "$sdkmanager" --licenses < <(yes) > /dev/null || true
+          if ! "$sdkmanager" --install "platforms;android-${COMPILE_SDK}" "build-tools;${BUILD_TOOLS}" "ndk;${NDK_VERSION}" --channel=3 < <(yes); then
+            echo "::error::sdkmanager could not install the SDK packages; the packages it offers are:"
+            "$sdkmanager" --list --channel=3 2>/dev/null | grep -E "platforms;android-(3[0-9])|build-tools;3[0-9]|ndk;2[0-9]" || true
+            exit 1
+          fi
+          test -d "$ANDROID_HOME/platforms/android-${COMPILE_SDK}"
+          test -d "$ANDROID_HOME/build-tools/${BUILD_TOOLS}"
+          test -d "$ANDROID_HOME/ndk/${NDK_VERSION}"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/${NDK_VERSION}" >> "$GITHUB_ENV"
+
+      - name: Install Rust
+        id: rust
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: stable
+          targets: armv7-linux-androideabi,aarch64-linux-android,i686-linux-android,x86_64-linux-android
+
+      - name: Fetch the pinned Aether core sources
+        env:
+          AETHER_REPO: ${{ env.AETHER_REPO }}
+          AETHER_COMMIT: ${{ env.AETHER_COMMIT }}
+        run: |
+          set -euo pipefail
+          git init aether-src
+          git -C aether-src remote add origin "$AETHER_REPO"
+          git -C aether-src fetch --depth 1 origin "$AETHER_COMMIT"
+          git -C aether-src checkout --detach FETCH_HEAD
+          actual="$(git -C aether-src rev-parse HEAD)"
+          test "$actual" = "$AETHER_COMMIT" || {
+            echo "::error::Expected Aether $AETHER_VERSION at $AETHER_COMMIT, got $actual"
+            exit 1
+          }
+          grep -F 'version = "2.5.4"' aether-src/aether/Cargo.toml
+
+      - name: Fetch the hev-socks5-tunnel sources
+        run: git clone --depth 1 --branch "$HEV_TAG" --recurse-submodules --shallow-submodules https://github.com/heiher/hev-socks5-tunnel.git hev-src
+
+      - name: Restore the Cargo dependency cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+          key: cargo-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-${{ hashFiles('aether-src/aether/Cargo.lock') }}
+          restore-keys: |
+            cargo-${{ runner.os }}-${{ steps.rust.outputs.cachekey }}-
+
+      - name: Restore the cached core
+        id: cache-core
+        uses: actions/cache/restore@v4
+        with:
+          path: libs-aether
+          key: libaether-${{ runner.os }}-${{ env.NDK_VERSION }}-${{ env.AETHER_COMMIT }}-${{ env.AETHER_FEATURES }}-${{ hashFiles('native/build-aether.sh') }}-${{ env.NATIVE_CACHE_REV }}-abi4
+
+      - name: Check the cached Aether binaries
+        id: aether-cache
+        run: |
+          set -euo pipefail
+          complete=true
+          for abi in armeabi-v7a arm64-v8a x86 x86_64; do
+            if [ ! -s "libs-aether/$abi/libaether.so" ]; then
+              complete=false
+              break
+            fi
+          done
+          echo "hit=$complete" >> "$GITHUB_OUTPUT"
+
+      - name: Build the Aether core
+        if: steps.aether-cache.outputs.hit != 'true'
+        run: bash native/build-aether.sh
+
+      - name: Save the Aether core
+        if: steps.cache-core.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: libs-aether
+          key: libaether-${{ runner.os }}-${{ env.NDK_VERSION }}-${{ env.AETHER_COMMIT }}-${{ env.AETHER_FEATURES }}-${{ hashFiles('native/build-aether.sh') }}-${{ env.NATIVE_CACHE_REV }}-abi4
+
+      - name: Set up Go
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.LYREBIRD_GO_VERSION }}
+          cache: false
+
+      - name: Restore the Go module and build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: go-${{ runner.os }}-1.26.3-${{ env.AETHER_COMMIT }}-${{ hashFiles('aether-src/psiphon-build.sh', 'aether-src/pt-build.sh') }}
+          restore-keys: |
+            go-${{ runner.os }}-1.26.3-
+
+      - name: Restore the cached Psiphon client
+        id: cache-psiphon
+        uses: actions/cache@v4
+        with:
+          path: libs-psiphon
+          key: libpsiphon-${{ runner.os }}-${{ env.AETHER_COMMIT }}-go1.26.3-${{ hashFiles('native/build-psiphon.sh') }}-${{ env.NATIVE_CACHE_REV }}
+
+      - name: Build the Psiphon client
+        if: steps.cache-psiphon.outputs.cache-hit != 'true'
+        run: bash native/build-psiphon.sh
+
+      - name: Restore Lyrebird cache (armeabi-v7a)
+        id: cache-pt-armv7
+        uses: actions/cache/restore@v4
+        with:
+          path: libs-pt/armeabi-v7a
+          key: liblyrebird-${{ runner.os }}-${{ env.NDK_VERSION }}-go${{ env.LYREBIRD_GO_VERSION }}-api${{ env.LYREBIRD_API_LEVEL }}-${{ env.AETHER_COMMIT }}-${{ hashFiles('native/build-pt.sh', 'aether-src/pt-build.sh') }}-${{ env.NATIVE_CACHE_REV }}-armeabi-v7a
+
+      - name: Build Lyrebird (armeabi-v7a)
+        if: steps.cache-pt-armv7.outputs.cache-hit != 'true'
+        env:
+          AETHER_ABIS: armeabi-v7a
+          ANDROID_API_LEVEL: ${{ env.LYREBIRD_API_LEVEL }}
+        run: bash native/build-pt.sh
+
+      - name: Validate Lyrebird (armeabi-v7a)
+        run: |
+          set -euo pipefail
+          binary="libs-pt/armeabi-v7a/liblyrebird.so"
+          test -s "$binary"
+          description="$(file -b "$binary")"
+          echo "armeabi-v7a: $description"
+          grep -Fi "ARM" <<< "$description" >/dev/null
+
+      - name: Save Lyrebird cache (armeabi-v7a)
+        if: steps.cache-pt-armv7.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: libs-pt/armeabi-v7a
+          key: liblyrebird-${{ runner.os }}-${{ env.NDK_VERSION }}-go${{ env.LYREBIRD_GO_VERSION }}-api${{ env.LYREBIRD_API_LEVEL }}-${{ env.AETHER_COMMIT }}-${{ hashFiles('native/build-pt.sh', 'aether-src/pt-build.sh') }}-${{ env.NATIVE_CACHE_REV }}-armeabi-v7a
+
+      - name: Restore Lyrebird cache (arm64-v8a)
+        id: cache-pt-arm64
+        uses: actions/cache/restore@v4
+        with:
+          path: libs-pt/arm64-v8a
+          key: liblyrebird-${{ runner.os }}-${{ env.NDK_VERSION }}-go${{ env.LYREBIRD_GO_VERSION }}-api${{ env.LYREBIRD_API_LEVEL }}-${{ env.AETHER_COMMIT }}-${{ hashFiles('native/build-pt.sh', 'aether-src/pt-build.sh') }}-${{ env.NATIVE_CACHE_REV }}-arm64-v8a
+
+      - name: Build Lyrebird (arm64-v8a)
+        if: steps.cache-pt-arm64.outputs.cache-hit != 'true'
+        env:
+          AETHER_ABIS: arm64-v8a
+          ANDROID_API_LEVEL: ${{ env.LYREBIRD_API_LEVEL }}
+        run: bash native/build-pt.sh
+
+      - name: Validate Lyrebird (arm64-v8a)
+        run: |
+          set -euo pipefail
+          binary="libs-pt/arm64-v8a/liblyrebird.so"
+          test -s "$binary"
+          description="$(file -b "$binary")"
+          echo "arm64-v8a: $description"
+          grep -Fi "aarch64" <<< "$description" >/dev/null
+
+      - name: Save Lyrebird cache (arm64-v8a)
+        if: steps.cache-pt-arm64.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: libs-pt/arm64-v8a
+          key: liblyrebird-${{ runner.os }}-${{ env.NDK_VERSION }}-go${{ env.LYREBIRD_GO_VERSION }}-api${{ env.LYREBIRD_API_LEVEL }}-${{ env.AETHER_COMMIT }}-${{ hashFiles('native/build-pt.sh', 'aether-src/pt-build.sh') }}-${{ env.NATIVE_CACHE_REV }}-arm64-v8a
+
+      - name: Restore Lyrebird cache (x86)
+        id: cache-pt-x86
+        uses: actions/cache/restore@v4
+        with:
+          path: libs-pt/x86
+          key: liblyrebird-${{ runner.os }}-${{ env.NDK_VERSION }}-go${{ env.LYREBIRD_GO_VERSION }}-api${{ env.LYREBIRD_API_LEVEL }}-${{ env.AETHER_COMMIT }}-${{ hashFiles('native/build-pt.sh', 'aether-src/pt-build.sh') }}-${{ env.NATIVE_CACHE_REV }}-x86
+
+      - name: Build Lyrebird (x86)
+        if: steps.cache-pt-x86.outputs.cache-hit != 'true'
+        env:
+          AETHER_ABIS: x86
+          ANDROID_API_LEVEL: ${{ env.LYREBIRD_API_LEVEL }}
+        run: bash native/build-pt.sh
+
+      - name: Validate Lyrebird (x86)
+        run: |
+          set -euo pipefail
+          binary="libs-pt/x86/liblyrebird.so"
+          test -s "$binary"
+          description="$(file -b "$binary")"
+          echo "x86: $description"
+          grep -Fi "i386" <<< "$description" >/dev/null
+
+      - name: Save Lyrebird cache (x86)
+        if: steps.cache-pt-x86.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: libs-pt/x86
+          key: liblyrebird-${{ runner.os }}-${{ env.NDK_VERSION }}-go${{ env.LYREBIRD_GO_VERSION }}-api${{ env.LYREBIRD_API_LEVEL }}-${{ env.AETHER_COMMIT }}-${{ hashFiles('native/build-pt.sh', 'aether-src/pt-build.sh') }}-${{ env.NATIVE_CACHE_REV }}-x86
+
+      - name: Restore Lyrebird cache (x86_64)
+        id: cache-pt-x86_64
+        uses: actions/cache/restore@v4
+        with:
+          path: libs-pt/x86_64
+          key: liblyrebird-${{ runner.os }}-${{ env.NDK_VERSION }}-go${{ env.LYREBIRD_GO_VERSION }}-api${{ env.LYREBIRD_API_LEVEL }}-${{ env.AETHER_COMMIT }}-${{ hashFiles('native/build-pt.sh', 'aether-src/pt-build.sh') }}-${{ env.NATIVE_CACHE_REV }}-x86_64
+
+      - name: Build Lyrebird (x86_64)
+        if: steps.cache-pt-x86_64.outputs.cache-hit != 'true'
+        env:
+          AETHER_ABIS: x86_64
+          ANDROID_API_LEVEL: ${{ env.LYREBIRD_API_LEVEL }}
+        run: bash native/build-pt.sh
+
+      - name: Validate Lyrebird (x86_64)
+        run: |
+          set -euo pipefail
+          binary="libs-pt/x86_64/liblyrebird.so"
+          test -s "$binary"
+          description="$(file -b "$binary")"
+          echo "x86_64: $description"
+          grep -Fi "x86-64" <<< "$description" >/dev/null
+
+      - name: Save Lyrebird cache (x86_64)
+        if: steps.cache-pt-x86_64.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: libs-pt/x86_64
+          key: liblyrebird-${{ runner.os }}-${{ env.NDK_VERSION }}-go${{ env.LYREBIRD_GO_VERSION }}-api${{ env.LYREBIRD_API_LEVEL }}-${{ env.AETHER_COMMIT }}-${{ hashFiles('native/build-pt.sh', 'aether-src/pt-build.sh') }}-${{ env.NATIVE_CACHE_REV }}-x86_64
+
+      - name: Validate the Tor pluggable transport
+        run: |
+          set -euo pipefail
+          declare -A expected=(
+            [armeabi-v7a]='ARM'
+            [arm64-v8a]='AArch64'
+            [x86]='i386'
+            [x86_64]='x86-64'
+          )
+          for abi in "${!expected[@]}"; do
+            binary="libs-pt/$abi/liblyrebird.so"
+            test -s "$binary" || { echo "::error::Missing Lyrebird binary for $abi"; exit 1; }
+            description="$(file -b "$binary")"
+            echo "$abi: $description"
+            grep -Fi "${expected[$abi]}" <<< "$description" >/dev/null || {
+              echo "::error::Unexpected Lyrebird architecture for $abi"
+              exit 1
+            }
+          done
+
+      - name: Restore the cached tunnel library
+        id: cache-hev
+        uses: actions/cache@v4
+        with:
+          path: libs-hev
+          key: libhev-${{ runner.os }}-${{ env.NDK_VERSION }}-${{ env.HEV_TAG }}-${{ hashFiles('native/build-hev.sh') }}-${{ env.NATIVE_CACHE_REV }}
+
+      - name: Build the tunnel library
+        if: steps.cache-hev.outputs.cache-hit != 'true'
+        run: bash native/build-hev.sh
+
+      - name: Set up Go for Xray
+        uses: actions/setup-go@v6
+        with:
+          go-version: ${{ env.XRAY_GO_VERSION }}
+          cache: false
+
+      - name: Fetch the pinned Xray Android library
+        env:
+          XRAY_REPO: ${{ env.XRAY_REPO }}
+          XRAY_COMMIT: ${{ env.XRAY_COMMIT }}
+        run: |
+          set -euo pipefail
+          git init xray-src
+          git -C xray-src remote add origin "$XRAY_REPO"
+          git -C xray-src fetch --depth 1 origin "$XRAY_COMMIT"
+          git -C xray-src checkout --detach FETCH_HEAD
+          test "$(git -C xray-src rev-parse HEAD)" = "$XRAY_COMMIT"
+          grep -F 'go 1.27' xray-src/go.mod
+
+      - name: Restore the Xray Go module cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/go/pkg/mod
+            ~/.cache/go-build
+          key: xray-go-${{ runner.os }}-${{ env.XRAY_GO_VERSION }}-${{ hashFiles('xray-src/go.sum') }}
+          restore-keys: |
+            xray-go-${{ runner.os }}-${{ env.XRAY_GO_VERSION }}-
+
+      - name: Restore the compiled Xray Android library
+        id: cache-xray
+        uses: actions/cache@v4
+        with:
+          path: libs-xray
+          key: libxray-${{ runner.os }}-${{ env.NDK_VERSION }}-go${{ env.XRAY_GO_VERSION }}-${{ env.XRAY_COMMIT }}-${{ env.GOMOBILE_VERSION }}-${{ hashFiles('native/build-xray.sh') }}
+
+      - name: Build the Xray Android library
+        if: steps.cache-xray.outputs.cache-hit != 'true'
+        env:
+          GOMOBILE_VERSION: ${{ env.GOMOBILE_VERSION }}
+        run: bash native/build-xray.sh
+
+      - name: Stage the native libraries
+        run: |
+          mkdir -p app/libs
+          cp -r libs-aether/. app/libs/
+          cp -r libs-psiphon/. app/libs/
+          cp -r libs-hev/. app/libs/
+          cp -r libs-pt/. app/libs/
+          cp libs-xray/libv2ray.aar app/libs/libv2ray.aar
+          find app/libs -type f | sort
+
+      - name: Build the signed APKs
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/release.jks"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
+          chmod 600 "$keystore"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease \
+            -Pandroid.injected.signing.store.file="$keystore" \
+            -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
+            -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
+            -Pandroid.injected.signing.key.password="$KEY_PASSWORD"
+
+      - name: Remove the keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Verify all four APKs
+        id: apks
+        env:
+          VERSION: ${{ steps.version.outputs.name }}
+          VERSION_CODE: ${{ steps.version.outputs.code }}
+        run: |
+          set -euo pipefail
+          dir=app/build/outputs/apk/release
+          expected=(
+            "MASQUE_${VERSION}_armeabi-v7a.apk"
+            "MASQUE_${VERSION}_arm64-v8a.apk"
+            "MASQUE_${VERSION}_x86.apk"
+            "MASQUE_${VERSION}_x86_64.apk"
+          )
+
+          echo "=== Expected APK outputs ==="
+          for name in "${expected[@]}"; do
+            test -s "$dir/$name" || {
+              echo "::error::Missing APK: $name"
+              ls -la "$dir"
+              exit 1
+            }
+          done
+
+          if find "$dir" -maxdepth 1 -type f -iname '*universal*.apk' | grep -q .; then
+            echo "::error::Universal APKs are forbidden"
+            ls -la "$dir"
+            exit 1
+          fi
+
+          count="$(find "$dir" -maxdepth 1 -type f -name 'MASQUE_*.apk' | wc -l)"
+          if [ "$count" -ne 4 ]; then
+            echo "::error::Expected exactly 4 APKs, found $count"
+            ls -la "$dir"
+            exit 1
+          fi
+
+          for name in "${expected[@]}"; do
+            apk="$dir/$name"
+            echo "=== Validate $name ==="
+            unzip -t "$apk" >/dev/null
+
+            badging="$("$ANDROID_HOME/build-tools/${BUILD_TOOLS}/aapt" dump badging "$apk")"
+            printf '%s\\n' "$badging" | grep -F "package: name='kenzo.xbt.masque' versionCode='${VERSION_CODE}' versionName='${VERSION}'" >/dev/null || {
+              echo "::error::Unexpected package metadata in $name"
+              printf '%s\\n' "$badging" | grep '^package:'
+              exit 1
+            }
+
+            "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/zipalign" -c -P 16 -v 4 "$apk" >/dev/null
+            "$ANDROID_HOME/build-tools/${BUILD_TOOLS}/apksigner" verify --verbose --print-certs "$apk" | grep -E "^(Verifies|Verified using|Signer #1 certificate SHA-256)"
+
+            case "$name" in
+              *_armeabi-v7a.apk) abis=(armeabi-v7a) ;;
+              *_arm64-v8a.apk) abis=(arm64-v8a) ;;
+              *_x86.apk) abis=(x86) ;;
+              *_x86_64.apk) abis=(x86_64) ;;
+              *) echo "::error::Unexpected APK name: $name"; exit 1 ;;
+            esac
+
+            for abi in "${abis[@]}"; do
+              for lib in libaether.so libpsiphon-tunnel-core.so libhev-socks5-tunnel.so liblyrebird.so libgojni.so; do
+                unzip -Z1 "$apk" | grep -Fx "lib/$abi/$lib" >/dev/null || {
+                  echo "::error::Missing lib/$abi/$lib in $name"
+                  exit 1
+                }
+              done
+            done
+          done
+
+          (cd "$dir" && sha256sum "${expected[@]}" > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      - name: Publish the GitHub release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.name }}
+          APK_DIR: ${{ steps.apks.outputs.dir }}
+        run: |
+          tag="v$VERSION"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            echo "::error::Release $tag already exists; refusing to overwrite an existing release or asset."
+            exit 1
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "MASQUE $VERSION" --notes "MASQUE $VERSION"
+          gh release upload "$tag" "$APK_DIR"/MASQUE_*.apk
+          echo "Release: $tag"
