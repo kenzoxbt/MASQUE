@@ -18,6 +18,11 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -28,10 +33,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kenzo.xbt.masque.BuildConfig
 import kenzo.xbt.masque.R
+import kenzo.xbt.masque.core.UpdateChecker
+import kotlinx.coroutines.launch
 
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var updateStatus by remember { mutableStateOf<String?>(null) }
+    var checkingUpdate by remember { mutableStateOf(false) }
     ScreenFrame("About", onBack) {
         Column(
             Modifier
@@ -77,6 +87,31 @@ fun AboutScreen(onBack: () -> Unit) {
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Text("Aether project")
+                    }
+                    Button(
+                        onClick = {
+                            checkingUpdate = true
+                            updateStatus = null
+                            scope.launch {
+                                val update = UpdateChecker.check()
+                                checkingUpdate = false
+                                if (update == null) {
+                                    updateStatus = "MASQUE is up to date."
+                                } else {
+                                    updateStatus = "MASQUE ${update.version} is available."
+                                    context.startActivity(
+                                        Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)),
+                                    )
+                                }
+                            }
+                        },
+                        enabled = !checkingUpdate,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(if (checkingUpdate) "Checking for updates…" else "Check for updates")
+                    }
+                    updateStatus?.let { status ->
+                        Text(status, color = Palette.TextMuted, fontSize = 13.sp)
                     }
                 }
             }

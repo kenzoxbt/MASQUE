@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Bundle
+import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,6 +22,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
@@ -28,8 +31,10 @@ import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.NavigationDrawerItemDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -44,6 +49,8 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import kenzo.xbt.masque.R
+import kenzo.xbt.masque.core.AppUpdate
+import kenzo.xbt.masque.core.UpdateChecker
 import kenzo.xbt.masque.core.VpnState
 import kenzo.xbt.masque.core.isRunning
 import kenzo.xbt.masque.service.MasqueVpnService
@@ -72,6 +79,11 @@ private fun MasqueApp() {
     val drawer = rememberDrawerState(DrawerValue.Closed)
     val phase by VpnState.phase.collectAsState()
     var route by rememberSaveable { mutableStateOf(HOME) }
+    var availableUpdate by androidx.compose.runtime.remember { mutableStateOf<AppUpdate?>(null) }
+
+    LaunchedEffect(Unit) {
+        availableUpdate = UpdateChecker.check()
+    }
 
     val vpnPermission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
         if (result.resultCode == Activity.RESULT_OK) MasqueVpnService.start(context)
@@ -103,6 +115,25 @@ private fun MasqueApp() {
             route == SPLIT_TUNNELING || route == KEYS || route == ABOUT || route == CONFIGS -> HOME
             else -> HOME
         }
+    }
+
+    availableUpdate?.let { update ->
+        AlertDialog(
+            onDismissRequest = { availableUpdate = null },
+            title = { Text("Update available") },
+            text = { Text("MASQUE ${update.version} is available on GitHub.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+                        availableUpdate = null
+                    },
+                ) { Text("Download") }
+            },
+            dismissButton = {
+                TextButton(onClick = { availableUpdate = null }) { Text("Later") }
+            },
+        )
     }
 
     Surface(
