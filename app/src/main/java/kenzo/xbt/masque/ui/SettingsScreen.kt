@@ -41,7 +41,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.res.stringResource
 import kenzo.xbt.masque.data.AppBypassRepository
+import kenzo.xbt.masque.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -78,11 +80,10 @@ fun SplitTunnelingScreen() {
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        Text("Split Tunneling", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
+        Text(stringResource(R.string.split_tunneling_title), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(
-            "Selected apps connect directly to the internet and do not use the MASQUE VPN. " +
-                "All other apps continue to use the VPN.",
+            stringResource(R.string.split_tunneling_description),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -98,7 +99,7 @@ fun SplitTunnelingScreen() {
             onValueChange = { search = it },
             modifier = Modifier.fillMaxWidth(),
             singleLine = true,
-            label = { Text("Search installed apps") },
+            label = { Text(stringResource(R.string.search_apps)) },
         )
         Spacer(Modifier.height(10.dp))
 
@@ -106,8 +107,8 @@ fun SplitTunnelingScreen() {
             apps == null -> Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
                 CircularProgressIndicator()
             }
-            apps!!.isEmpty() -> Text("No launchable apps were found.")
-            visibleApps.isEmpty() -> Text("No apps match this search.")
+            apps!!.isEmpty() -> Text(stringResource(R.string.no_apps_found))
+            visibleApps.isEmpty() -> Text(stringResource(R.string.no_apps_match))
             else -> LazyColumn(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
@@ -167,7 +168,7 @@ fun SplitTunnelingScreen() {
         }
         Spacer(Modifier.height(8.dp))
         Text(
-            "Changes take effect the next time you connect. Disconnect and reconnect MASQUE to apply them.",
+            stringResource(R.string.split_changes_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

@@ -31,6 +31,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import kenzo.xbt.masque.BuildConfig
 import kenzo.xbt.masque.R
 import kenzo.xbt.masque.core.UpdateChecker
@@ -42,7 +43,9 @@ fun AboutScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
-    ScreenFrame("About", onBack) {
+    val upToDateText = stringResource(R.string.update_up_to_date)
+    val updateAvailableFormat = stringResource(R.string.update_version_available, "%1$s")
+    ScreenFrame(stringResource(R.string.about), onBack) {
         Column(
             Modifier
                 .weight(1f)
@@ -57,13 +60,13 @@ fun AboutScreen(onBack: () -> Unit) {
             )
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("MASQUE", color = Palette.TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 3.sp)
-                Text("Version " + BuildConfig.VERSION_NAME, color = Palette.TextMuted, fontSize = 13.sp)
+                Text(stringResource(R.string.version_label, BuildConfig.VERSION_NAME), color = Palette.TextMuted, fontSize = 13.sp)
                 Text("❰❰❰ KΞNZO ❱❱❱", color = Palette.TextMuted, fontSize = 13.sp)
             }
             MaterialCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
-                        "MASQUE is an Android VPN client built on the Aether core. It connects with one tap and lets you configure the protocol, gateway, SNI, scan mode, fingerprint, routing, and optional exits.",
+                        stringResource(R.string.about_description),
                         color = Palette.TextMuted,
                         fontSize = 14.sp,
                         lineHeight = 21.sp,
@@ -76,7 +79,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("MASQUE on GitHub")
+                        Text(stringResource(R.string.masque_on_github))
                     }
                     Button(
                         onClick = {
@@ -86,7 +89,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         },
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text("Aether project")
+                        Text(stringResource(R.string.aether_project))
                     }
                     Button(
                         onClick = {
@@ -96,9 +99,9 @@ fun AboutScreen(onBack: () -> Unit) {
                                 val update = UpdateChecker.check()
                                 checkingUpdate = false
                                 if (update == null) {
-                                    updateStatus = "MASQUE is up to date."
+                                    updateStatus = upToDateText
                                 } else {
-                                    updateStatus = "MASQUE ${update.version} is available."
+                                    updateStatus = updateAvailableFormat.replace("%1$s", update.version)
                                     context.startActivity(
                                         Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)),
                                     )
@@ -108,7 +111,7 @@ fun AboutScreen(onBack: () -> Unit) {
                         enabled = !checkingUpdate,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Text(if (checkingUpdate) "Checking for updates…" else "Check for updates")
+                        Text(if (checkingUpdate) stringResource(R.string.checking_updates) else stringResource(R.string.check_updates))
                     }
                     updateStatus?.let { status ->
                         Text(status, color = Palette.TextMuted, fontSize = 13.sp)
@@ -117,9 +120,9 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             MaterialCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Background operation", color = Palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.background_operation), color = Palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "For the most reliable background operation, open Android app settings and set MASQUE battery usage to Unrestricted. Battery restrictions vary by device manufacturer.",
+                        stringResource(R.string.about_battery_hint),
                         color = Palette.TextMuted,
                         fontSize = 13.sp,
                         lineHeight = 19.sp,
@@ -132,15 +135,15 @@ fun AboutScreen(onBack: () -> Unit) {
                             context.startActivity(intent)
                         },
                     ) {
-                        Text("Open app battery settings")
+                        Text(stringResource(R.string.open_battery_settings))
                     }
                 }
             }
             MaterialCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("Open-source components", color = Palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.open_source_components), color = Palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "The tunnel uses the Aether core (AGPL-3.0), Psiphon Tunnel Core (GPL-3.0), Lyrebird pluggable transports, Xray/AndroidLibXrayLite, and hev-socks5-tunnel (MIT). MASQUE is free software under the AGPL-3.0 and is not an official product of those projects.",
+                        stringResource(R.string.about_oss),
                         color = Palette.TextMuted,
                         fontSize = 12.sp,
                         lineHeight = 18.sp,

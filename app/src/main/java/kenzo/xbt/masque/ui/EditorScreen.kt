@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import kenzo.xbt.masque.core.Scanner
 import kenzo.xbt.masque.core.Keys
 import kenzo.xbt.masque.data.ConfigCheck
@@ -44,6 +45,7 @@ import kenzo.xbt.masque.data.PsiphonStrategy
 import kenzo.xbt.masque.data.PsiphonTactics
 import kenzo.xbt.masque.data.Opener
 import kenzo.xbt.masque.data.label
+import kenzo.xbt.masque.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -176,7 +178,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
         }
         problem = null
         scanning = true
-        scanNote = "Please wait"
+        scanNote = stringResource(R.string.please_wait)
         scanJob = scope.launch {
             try {
                 val outcome = Scanner.scan(context, draft) { /* Keep the pending state stable until a gateway is validated. */ }
@@ -204,7 +206,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
         }
     }
 
-    ScreenFrame(if (existing == null) "New config" else "Edit config", onDone) {
+    ScreenFrame(if (existing == null) stringResource(R.string.new_config) else stringResource(R.string.edit_config), onDone) {
         Column(
             Modifier
                 .weight(1f)
@@ -212,51 +214,48 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             missingKeys?.takeIf { it.isNotEmpty() }?.let { missing ->
-                Section("WARP KEY WARNING") {
+                Section(stringResource(R.string.section_warp_key_warning)) {
                     Hint(
-                        "No required WARP key is registered for this protocol: ${missing.joinToString { Keys.FILE_LABELS[it] ?: it }}. " +
-                            "Before using this config, open Menu > WARP Keys > Register keys and create the required identity. " +
-                            "Without it, this config cannot connect reliably. Saving the config does not create a key. " +
-                            "Automatic registration may also fail if the WARP API is unreachable.",
+                        stringResource(R.string.warp_key_warning, missing.joinToString { Keys.FILE_LABELS[it] ?: it }),
                         Palette.Coral,
                     )
                 }
             }
 
-            Section("PROFILE") {
-                SettingField("Remarks (config name)", remark, { remark = it.take(40) })
-                ChoiceField("Engine", Engine.entries, engine, { it.label }) {
+            Section(stringResource(R.string.section_profile)) {
+                SettingField(stringResource(R.string.remarks), remark, { remark = it.take(40) })
+                ChoiceField(stringResource(R.string.engine), Engine.entries, engine, { it.label }) {
                     engine = it
                     if (it == Engine.XRAY) protocol = Protocol.MASQUE
                 }
-                ChoiceField("Protocol", if (engine == Engine.XRAY) listOf(Protocol.MASQUE) else Protocol.entries, protocol, { it.label }) { protocol = it }
+                ChoiceField(stringResource(R.string.protocol), if (engine == Engine.XRAY) listOf(Protocol.MASQUE) else Protocol.entries, protocol, { it.label }) { protocol = it }
             }
 
             if (engine == Engine.AETHER) {
-            Section("GATEWAY") {
+            Section(stringResource(R.string.section_gateway)) {
                 if (protocol.hops == Hops.SINGLE) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SettingField("Address", serverHost, { serverHost = it }, Modifier.weight(2f), "162.159.192.1")
-                        SettingField("Port", serverPort, { serverPort = it.filter(Char::isDigit).take(5) }, Modifier.weight(1f), "2408")
+                        SettingField(stringResource(R.string.address), serverHost, { serverHost = it }, Modifier.weight(2f), "162.159.192.1")
+                        SettingField(stringResource(R.string.port), serverPort, { serverPort = it.filter(Char::isDigit).take(5) }, Modifier.weight(1f), "2408")
                     }
                 } else {
-                    SettingField("Outer hop", outerHop, { outerHop = it }, placeholder = "162.159.192.1:2408")
-                    SettingField("Inner hop", innerHop, { innerHop = it }, placeholder = "162.159.193.1:2408")
+                    SettingField(stringResource(R.string.outer_hop), outerHop, { outerHop = it }, placeholder = "162.159.192.1:2408")
+                    SettingField(stringResource(R.string.inner_hop), innerHop, { innerHop = it }, placeholder = "162.159.193.1:2408")
                 }
-                Hint("Leave empty and the gateway is scanned automatically each time you connect, or press Scan to find one now and fill these in.")
+                Hint(stringResource(R.string.gateway_hint))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (scanning) {
-                        PillButton("Cancel scan", onClick = { scanJob?.cancel() }, color = Palette.Coral)
+                        PillButton(stringResource(R.string.cancel_scan), onClick = { scanJob?.cancel() }, color = Palette.Coral)
                     } else {
                         PillButton(
-                            "Scan",
+                            stringResource(R.string.scan),
                             onClick = { startScan() },
                             color = Palette.Blue,
                             enabled = torMode != TorMode.ONLY && psiphonMode != PsiphonMode.ONLY,
                         )
                     }
                     PillButton(
-                        "Clear",
+                        stringResource(R.string.clear),
                         onClick = {
                             serverHost = ""
                             serverPort = ""
@@ -271,7 +270,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 if (scanning) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
-                        Hint("Please wait", Palette.Blue)
+                        Hint(stringResource(R.string.please_wait), Palette.Blue)
                     }
                 } else if (scanNote.isNotEmpty()) {
                     Hint(
@@ -286,103 +285,102 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
             }
 
             if (protocol.overMasque) {
-                Section("MASQUE HANDSHAKE") {
-                    ChoiceField("Transport", Transport.entries, transport, { it.label }) { transport = it }
-                    Hint("HTTP/3 is recommended. HTTP/2 is mainly for networks that block QUIC/UDP or for reverse Tor/Psiphon modes.")
-                    SettingField("MASQUE SNI", masqueSni, { masqueSni = it }, placeholder = "chatgpt.com")
-                    Hint("Enter a hostname only, without https:// or a port. Both www.chatgpt.com and www\\.chatgpt.com are accepted; escaped dots are normalized automatically. Empty uses chatgpt.com. Use auto or a comma-separated list to let the core try several names. SNI changes the TLS ClientHello name, not the gateway address or HTTP authority.")
+                Section(stringResource(R.string.section_masque_handshake)) {
+                    ChoiceField(stringResource(R.string.transport), Transport.entries, transport, { it.label }) { transport = it }
+                    Hint(stringResource(R.string.transport_hint))
+                    SettingField(stringResource(R.string.masque_sni), masqueSni, { masqueSni = it }, placeholder = "chatgpt.com")
+                    Hint(stringResource(R.string.sni_hint))
                     if (transport == Transport.HTTP2) {
-                        ToggleRow("Fragment ClientHello", "Splits the TLS ClientHello into pieces (HTTP/2 only).", fragment) { fragment = it }
+                        ToggleRow(stringResource(R.string.fragment_clienthello), stringResource(R.string.fragment_hint), fragment) { fragment = it }
                         if (fragment) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                SettingField("Size", fragmentSize, { fragmentSize = it }, Modifier.weight(1f), "e.g. 100-200")
-                                SettingField("Delay (ms)", fragmentDelay, { fragmentDelay = it }, Modifier.weight(1f), "e.g. 1-5")
+                                SettingField(stringResource(R.string.size), fragmentSize, { fragmentSize = it }, Modifier.weight(1f), "e.g. 100-200")
+                                SettingField(stringResource(R.string.delay_ms), fragmentDelay, { fragmentDelay = it }, Modifier.weight(1f), "e.g. 1-5")
                             }
                         }
                     }
-                    ToggleRow("Encrypted ClientHello", "Hides the server name of the handshake, using the key of the ECH domain.", ech) { ech = it }
+                    ToggleRow(stringResource(R.string.encrypted_clienthello), stringResource(R.string.ech_hint), ech) { ech = it }
                     if (ech) {
-                        SettingField("ECH DNS", echDns, { echDns = it }, placeholder = "udp://1.1.1.1")
-                        SettingField("ECH domain", echDomain, { echDomain = it }, placeholder = "cloudflare-ech.com")
+                        SettingField(stringResource(R.string.ech_dns), echDns, { echDns = it }, placeholder = "udp://1.1.1.1")
+                        SettingField(stringResource(R.string.ech_domain), echDomain, { echDomain = it }, placeholder = "cloudflare-ech.com")
                     }
-                    ChoiceField("Fingerprint", Fingerprint.entries, fingerprint, { it.label }) { fingerprint = it }
+                    ChoiceField(stringResource(R.string.fingerprint), Fingerprint.entries, fingerprint, { it.label }) { fingerprint = it }
                     if (transport == Transport.HTTP3) {
-                        ChoiceField("HTTP/3 opener", Opener.entries, opener, { it.label }) { opener = it }
-                        Hint("STUN sends a call-like opener before the HTTP/3 handshake and is the recommended default on filtered UDP networks.")
+                        ChoiceField(stringResource(R.string.http3_opener), Opener.entries, opener, { it.label }) { opener = it }
+                        Hint(stringResource(R.string.opener_hint))
                     }
                 }
             }
 
-            Section("DISCOVERY & OBFUSCATION") {
-                ChoiceField("Scan mode", ScanMode.entries, scanMode, { it.label }) { scanMode = it }
-                ChoiceField("IP version", IpVersion.entries, ipVersion, { it.label }) { ipVersion = it }
-                ChoiceField("Obfuscation", Obfuscation.entries, obfuscation, { it.label }) { obfuscation = it }
-                if (protocol.overMasque && transport == Transport.HTTP2) Hint("Obfuscation is not used by MASQUE over HTTP/2.")
+            Section(stringResource(R.string.section_discovery)) {
+                ChoiceField(stringResource(R.string.scan_mode), ScanMode.entries, scanMode, { it.label }) { scanMode = it }
+                ChoiceField(stringResource(R.string.ip_version), IpVersion.entries, ipVersion, { it.label }) { ipVersion = it }
+                ChoiceField(stringResource(R.string.obfuscation), Obfuscation.entries, obfuscation, { it.label }) { obfuscation = it }
+                if (protocol.overMasque && transport == Transport.HTTP2) Hint(stringResource(R.string.obfuscation_h2_hint))
             }
 
-            Section("NETWORK & EXIT") {
+            Section(stringResource(R.string.section_network_exit)) {
                 SettingField("DNS", dns, { dns = it }, placeholder = "1.1.1.1, 8.8.8.8")
                 ToggleRow(
-                    "Foreign Country IP",
-                    "Refuses a gateway whose exit is in Iran and keeps searching until one exits in another country. " +
-                        "It can take a while, and may never succeed; use Cancel to stop.",
+                    stringResource(R.string.foreign_country_ip),
+                    stringResource(R.string.foreign_ip_hint),
                     foreignIp,
                 ) { foreignIp = it }
-                SettingField("Exit location rule", exitLoc, { exitLoc = it }, placeholder = "!IR or DE,NL")
-                Hint("Country codes to accept, or with a leading ! to refuse. A rule written here is used instead of the switch above.")
-                SettingField("Upstream proxy", upstreamProxy, { upstreamProxy = it }, placeholder = "socks5://127.0.0.1:1080")
-                Hint("Optional existing SOCKS5 or HTTP proxy used by Aether to reach its upstream servers.")
+                SettingField(stringResource(R.string.exit_location_rule), exitLoc, { exitLoc = it }, placeholder = "!IR or DE,NL")
+                Hint(stringResource(R.string.exit_rule_hint))
+                SettingField(stringResource(R.string.upstream_proxy), upstreamProxy, { upstreamProxy = it }, placeholder = "socks5://127.0.0.1:1080")
+                Hint(stringResource(R.string.upstream_hint))
             }
 
-            Section("OPTIONAL EXITS") {
-                Hint("Leave Tor and Psiphon off for a direct MASQUE connection. Enable them only when you deliberately want that extra exit path.")
-                ChoiceField("Tor mode", TorMode.entries, torMode, { it.label }) { torMode = it }
+            Section(stringResource(R.string.section_optional_exits)) {
+                Hint(stringResource(R.string.optional_exits_hint))
+                ChoiceField(stringResource(R.string.tor_mode), TorMode.entries, torMode, { it.label }) { torMode = it }
                 if (torMode != TorMode.OFF) {
-                    ChoiceField("Tor bridge policy", TorBridgeMode.entries, torBridges, { it.label }) { torBridges = it }
+                    ChoiceField(stringResource(R.string.tor_bridge_policy), TorBridgeMode.entries, torBridges, { it.label }) { torBridges = it }
                     if (torBridges == TorBridgeMode.CUSTOM) {
-                        MultilineSettingField("Tor bridge lines", torBridgeLines, { torBridgeLines = it }, placeholder = "obfs4 192.0.2.1:443 FINGERPRINT cert=...\nwebtunnel 192.0.2.2:443 FINGERPRINT url=https://...")
+                        MultilineSettingField(stringResource(R.string.tor_bridge_lines), torBridgeLines, { torBridgeLines = it }, placeholder = "obfs4 192.0.2.1:443 FINGERPRINT cert=...\nwebtunnel 192.0.2.2:443 FINGERPRINT url=https://...")
                     }
                     if (torBridges == TorBridgeMode.AUTO || torBridges == TorBridgeMode.FIRST) {
-                        ChoiceField("Tor relay sources", TorRelayMode.entries, torRelays, { it.label }) { torRelays = it }
+                        ChoiceField(stringResource(R.string.tor_relay_sources), TorRelayMode.entries, torRelays, { it.label }) { torRelays = it }
                     }
-                    Hint("Tor is TCP-only. Bridge policy can try direct Tor first, start with fetched bridges, disable bridges, or use your own bridge lines. Lyrebird transports are packaged for all four ABIs.")
+                    Hint(stringResource(R.string.tor_hint))
                 }
-                ChoiceField("Psiphon mode", PsiphonMode.entries, psiphonMode, { it.label }) { psiphonMode = it }
+                ChoiceField(stringResource(R.string.psiphon_mode), PsiphonMode.entries, psiphonMode, { it.label }) { psiphonMode = it }
                 if (torMode == TorMode.REVERSE || psiphonMode == PsiphonMode.REVERSE) {
-                    Hint("Reverse mode requires MASQUE over HTTP/2. Tor reverse and Psiphon reverse cannot both carry the tunnel.")
+                    Hint(stringResource(R.string.reverse_hint))
                 }
                 if (psiphonMode != PsiphonMode.OFF || handshakeVia.isNotBlank()) {
-                    ChoiceField("Psiphon connection strategy", PsiphonStrategy.entries, psiphonStrategy, { it.label }) { psiphonStrategy = it }
-                    ChoiceField("Psiphon tactics", PsiphonTactics.entries, psiphonTactics, { it.label }) { psiphonTactics = it }
-                    SettingField("Psiphon region", psiphonRegion, { psiphonRegion = it }, placeholder = "DE")
-                    SettingField("Psiphon CDN IPs", psiphonCdnIps, { psiphonCdnIps = it }, placeholder = "203.0.113.10, 2001:db8::10")
-                    SettingField("Psiphon CDN SNI", psiphonCdnSni, { psiphonCdnSni = it }, placeholder = "front1.example.com,front2.example.com")
-                    SettingField("Psiphon CDN sets", psiphonCdnSets, { psiphonCdnSets = it }, placeholder = "cloudflare,fastly,cloudfront")
-                    Hint("CDN settings apply to CDN fronting. Supported sets: cloudflare, fastly, cloudfront, psiphon-akamai, psiphon-bunny, vercel, github, curated-fronting, legacy-android-overrides.")
+                    ChoiceField(stringResource(R.string.psiphon_strategy), PsiphonStrategy.entries, psiphonStrategy, { it.label }) { psiphonStrategy = it }
+                    ChoiceField(stringResource(R.string.psiphon_tactics), PsiphonTactics.entries, psiphonTactics, { it.label }) { psiphonTactics = it }
+                    SettingField(stringResource(R.string.psiphon_region), psiphonRegion, { psiphonRegion = it }, placeholder = "DE")
+                    SettingField(stringResource(R.string.psiphon_cdn_ips), psiphonCdnIps, { psiphonCdnIps = it }, placeholder = "203.0.113.10, 2001:db8::10")
+                    SettingField(stringResource(R.string.psiphon_cdn_sni), psiphonCdnSni, { psiphonCdnSni = it }, placeholder = "front1.example.com,front2.example.com")
+                    SettingField(stringResource(R.string.psiphon_cdn_sets), psiphonCdnSets, { psiphonCdnSets = it }, placeholder = "cloudflare,fastly,cloudfront")
+                    Hint(stringResource(R.string.cdn_hint))
                 }
                 if (protocol.overMasque && transport == Transport.HTTP3) {
-                    SettingField("Handshake Via", handshakeVia, { handshakeVia = it }, placeholder = "DE or socks5://127.0.0.1:1080")
-                    Hint("Handshake Via accepts a two-letter region (starts Psiphon there) or a socks5:// / http:// proxy URL. It applies to HTTP/3 only.")
+                    SettingField(stringResource(R.string.handshake_via), handshakeVia, { handshakeVia = it }, placeholder = "DE or socks5://127.0.0.1:1080")
+                    Hint(stringResource(R.string.handshake_via_hint))
                 }
                 if (protocol == Protocol.WIREGUARD_OVER_MASQUE) {
-                    SettingField("NAT64", nat64, { nat64 = it }, placeholder = "auto, off, NL, GB, FI, US, or IPv6/96")
-                    Hint("Controls how the inner WireGuard peer is reached through NAT64. Empty or auto uses the core's automatic public NAT64 selection.")
+                    SettingField(stringResource(R.string.nat64), nat64, { nat64 = it }, placeholder = "auto, off, NL, GB, FI, US, or IPv6/96")
+                    Hint(stringResource(R.string.nat64_hint))
                 }
             }
 
-            Section("ROUTING RULES") {
-                SettingField("Route block", routeBlock, { routeBlock = it }, placeholder = "example.com, port:25, private")
-                SettingField("Route direct", routeDirect, { routeDirect = it }, placeholder = "full:example.com, 10.0.0.0/8")
-                Hint("Comma-separated rules: domain, full:domain, keyword:text, regexp:pattern, IP/CIDR, port:n or port:n-m, private. Block denies traffic; Direct bypasses the tunnel and uses the underlying network.")
+            Section(stringResource(R.string.section_routing)) {
+                SettingField(stringResource(R.string.route_block), routeBlock, { routeBlock = it }, placeholder = "example.com, port:25, private")
+                SettingField(stringResource(R.string.route_direct), routeDirect, { routeDirect = it }, placeholder = "full:example.com, 10.0.0.0/8")
+                Hint(stringResource(R.string.routing_hint))
             }
 
             } else {
-                Section("XRAY MASQUE") {
-                    SettingField("MASQUE URI", xrayMasqueUri, { xrayMasqueUri = it }, placeholder = "masque://PRIVATE_KEY@server.example:443?publickey=PUBLIC_KEY&alpn=h3")
-                    MultilineSettingField("FinalMask JSON", xrayFinalMaskJson, { xrayFinalMaskJson = it }, placeholder = """{"tcp":[{"type":"proxy-protocol","settings":{"version":2}}],"udp":[]}""")
-                    SettingField("Dial mode", xrayDialMode, { xrayDialMode = it }, placeholder = "native")
-                    SettingField("TCP user timeout (ms)", xrayTcpUserTimeout, { xrayTcpUserTimeout = it.filter(Char::isDigit).take(10) }, placeholder = "30000")
-                    Hint("FinalMask is passed to Xray streamSettings.finalmask. Dial mode and TCP user timeout are passed to streamSettings.sockopt; TCP user timeout is applied only with ALPN h2. The JSON must use the pinned Xray fork's FinalMask schema. Aether settings do not affect this Xray profile.")
+                Section(stringResource(R.string.section_xray_masque)) {
+                    SettingField(stringResource(R.string.masque_uri), xrayMasqueUri, { xrayMasqueUri = it }, placeholder = "masque://PRIVATE_KEY@server.example:443?publickey=PUBLIC_KEY&alpn=h3")
+                    MultilineSettingField(stringResource(R.string.finalmask_json), xrayFinalMaskJson, { xrayFinalMaskJson = it }, placeholder = """{"tcp":[{"type":"proxy-protocol","settings":{"version":2}}],"udp":[]}""")
+                    SettingField(stringResource(R.string.dial_mode), xrayDialMode, { xrayDialMode = it }, placeholder = "native")
+                    SettingField(stringResource(R.string.tcp_user_timeout), xrayTcpUserTimeout, { xrayTcpUserTimeout = it.filter(Char::isDigit).take(10) }, placeholder = "30000")
+                    Hint(stringResource(R.string.finalmask_hint))
                 }
             }
 
@@ -390,7 +388,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         PillButton(
-            text = "Save",
+            text = stringResource(R.string.save),
             filled = true,
             modifier = Modifier.fillMaxWidth(),
             padding = PaddingValues(vertical = 14.dp),

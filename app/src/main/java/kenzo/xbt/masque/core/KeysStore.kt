@@ -11,7 +11,7 @@ object KeysStore {
     private const val KEY = "settings"
 
     fun load(context: Context): KeysSettings {
-        val text = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return KeysSettings()
+        val text = SecureStore.decrypt(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(KEY, null) ?: return KeysSettings())
         return try {
             val json = JSONObject(text)
             KeysSettings(
@@ -45,6 +45,6 @@ object KeysStore {
             .put("echDns", settings.echDns)
             .put("echDomain", settings.echDomain)
             .put("fingerprint", settings.fingerprint.name)
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, json.toString()).apply()
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, SecureStore.encrypt(json.toString())).apply()
     }
 }

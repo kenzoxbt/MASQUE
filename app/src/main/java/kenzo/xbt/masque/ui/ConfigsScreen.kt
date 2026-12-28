@@ -34,8 +34,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import kenzo.xbt.masque.data.ConfigRepository
 import kenzo.xbt.masque.data.ServerConfig
+import kenzo.xbt.masque.R
 
 @Composable
 fun ConfigsScreen(
@@ -51,9 +53,9 @@ fun ConfigsScreen(
     var dragOffset by remember { mutableStateOf(0f) }
     val listState = rememberLazyListState()
 
-    ScreenFrame("Protocol Settings", onBack) {
+    ScreenFrame(stringResource(R.string.protocol_settings), onBack) {
         Text(
-            "Hold and drag a config to change its order.",
+            stringResource(R.string.configs_reorder_hint),
             color = Palette.TextMuted,
             fontSize = 12.sp,
             modifier = Modifier.padding(bottom = 8.dp),
@@ -120,7 +122,7 @@ fun ConfigsScreen(
         }
         Spacer(Modifier.height(12.dp))
         PillButton(
-            text = "Add config",
+            text = stringResource(R.string.add_config),
             onClick = { onEdit(null) },
             filled = true,
             modifier = Modifier.fillMaxWidth(),
@@ -131,16 +133,16 @@ fun ConfigsScreen(
     pendingDelete?.let { target ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete config") },
-            text = { Text("“${target.remark}” will be removed.") },
+            title = { Text(stringResource(R.string.delete_config)) },
+            text = { Text(stringResource(R.string.delete_config_body, target.remark)) },
             confirmButton = {
                 TextButton(onClick = {
                     ConfigRepository.delete(target.id)
                     TestController.forget(target.id)
                     pendingDelete = null
-                }) { Text("Delete", color = Palette.Coral) }
+                }) { Text(stringResource(R.string.delete), color = Palette.Coral) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.cancel)) } },
         )
     }
 }
@@ -181,8 +183,8 @@ private fun ConfigRow(
             Text(config.addressLine(), color = Palette.TextMuted, fontSize = 12.sp)
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PillButton("Edit", onClick = onEdit, color = Palette.TextPrimary)
-                if (canDelete) PillButton("Delete", onClick = onDelete, color = Palette.Coral)
+                PillButton(stringResource(R.string.edit), onClick = onEdit, color = Palette.TextPrimary)
+                if (canDelete) PillButton(stringResource(R.string.delete), onClick = onDelete, color = Palette.Coral)
                 Spacer(Modifier.weight(1f))
                 TestButton(context, config, status)
             }

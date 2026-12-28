@@ -10,15 +10,17 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import kenzo.xbt.masque.data.ServerConfig
+import kenzo.xbt.masque.R
 
 /** The Test button of a configuration; the outcome replaces its label, and the detail shows beneath it. */
 @Composable
 fun TestButton(context: Context, config: ServerConfig, status: TestStatus?, modifier: Modifier = Modifier) {
     val (label, color) = when (status) {
-        null -> "Test" to Palette.Blue
-        TestStatus.Running -> "Cancel test" to Palette.Coral
-        is TestStatus.Done -> if (status.ok) "${status.pingMs} ms" to Palette.Green else "Failed — retry" to Palette.Coral
+        null -> stringResource(R.string.test) to Palette.Blue
+        TestStatus.Running -> stringResource(R.string.cancel_test) to Palette.Coral
+        is TestStatus.Done -> if (status.ok) "${status.pingMs} ms" to Palette.Green else stringResource(R.string.test_failed_retry) to Palette.Coral
     }
     Column(modifier, horizontalAlignment = Alignment.End) {
         PillButton(

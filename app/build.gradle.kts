@@ -16,8 +16,8 @@ android {
         applicationId = "kenzo.xbt.masque"
         minSdk = 29
         targetSdk = 34
-        versionCode = 30
-        versionName = "2.3.3"
+        versionCode = 31
+        versionName = "2.3.4"
 
         splits {
             abi {

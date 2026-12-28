@@ -20,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
+import kenzo.xbt.masque.R
 
 /** The frame of the inner screens: a back button and a title above the content. */
 @Composable
@@ -39,7 +41,7 @@ fun ScreenFrame(title: String, onBack: () -> Unit, content: @Composable ColumnSc
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Start,
             ) {
-                IconButton(onClick = onBack, description = "Back") { BackIcon() }
+                IconButton(onClick = onBack, description = stringResource(R.string.back)) { BackIcon() }
                 Spacer(Modifier.size(12.dp))
                 Text(title, color = Palette.TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             }

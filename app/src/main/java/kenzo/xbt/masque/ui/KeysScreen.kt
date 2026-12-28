@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.res.stringResource
 import kenzo.xbt.masque.core.Identity
 import kenzo.xbt.masque.core.KeyKind
 import kenzo.xbt.masque.core.Keys
@@ -26,6 +27,7 @@ import kenzo.xbt.masque.core.KeysSettings
 import kenzo.xbt.masque.core.KeysStore
 import kenzo.xbt.masque.data.Fingerprint
 import kenzo.xbt.masque.data.label
+import kenzo.xbt.masque.R
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -51,55 +53,55 @@ fun KeysScreen(onBack: () -> Unit) {
     }
     LaunchedEffect(Unit) { status = Keys.status(context) }
 
-    ScreenFrame("WARP Keys", onBack) {
+    ScreenFrame(stringResource(R.string.warp_keys), onBack) {
         Column(
             Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            Section("KEYS IN USE") {
+            Section(stringResource(R.string.section_keys_in_use)) {
                 if (status.isEmpty()) {
-                    Hint("No keys yet. The core registers them on the first connection or scan; register them here if that fails.")
+                    Hint(stringResource(R.string.no_keys_hint))
                 } else {
                     status.forEach { (file, identity) ->
                         Column {
                             Text(Keys.FILE_LABELS[file] ?: file, color = Palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Hint(identity?.let { "Device ${it.deviceId.take(12)}…  ${it.ipv4}" } ?: "Present")
+                            Hint(identity?.let { "Device ${it.deviceId.take(12)}…  ${it.ipv4}" } ?: stringResource(R.string.present))
                         }
                     }
                 }
             }
 
-            Section("REGISTER NEW KEYS") {
-                ChoiceField("Keys", KeyKind.entries, settings.kind, { it.label }) { settings = settings.copy(kind = it) }
-                SettingField("Enrollment address", settings.enrollAddress, { settings = settings.copy(enrollAddress = it) }, placeholder = "empty: the core's own")
-                SettingField("API SNI", settings.apiSni, { settings = settings.copy(apiSni = it) }, placeholder = "empty: the core's own")
-                SettingField("API host", settings.apiHost, { settings = settings.copy(apiHost = it) }, placeholder = "empty: the core's own")
-                ToggleRow("Fragment ClientHello", "Splits the TLS ClientHello of the calls to the WARP API.", settings.fragment) {
+            Section(stringResource(R.string.section_register_keys)) {
+                ChoiceField(stringResource(R.string.keys), KeyKind.entries, settings.kind, { it.label }) { settings = settings.copy(kind = it) }
+                SettingField(stringResource(R.string.enrollment_address), settings.enrollAddress, { settings = settings.copy(enrollAddress = it) }, placeholder = "empty: the core's own")
+                SettingField(stringResource(R.string.api_sni), settings.apiSni, { settings = settings.copy(apiSni = it) }, placeholder = "empty: the core's own")
+                SettingField(stringResource(R.string.api_host), settings.apiHost, { settings = settings.copy(apiHost = it) }, placeholder = "empty: the core's own")
+                ToggleRow(stringResource(R.string.fragment_clienthello), stringResource(R.string.keys_fragment_hint), settings.fragment) {
                     settings = settings.copy(fragment = it)
                 }
                 if (settings.fragment) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        SettingField("Size", settings.fragmentSize, { settings = settings.copy(fragmentSize = it) }, Modifier.weight(1f), "e.g. 100-200")
-                        SettingField("Delay (ms)", settings.fragmentDelay, { settings = settings.copy(fragmentDelay = it) }, Modifier.weight(1f), "e.g. 1-5")
+                        SettingField(stringResource(R.string.size), settings.fragmentSize, { settings = settings.copy(fragmentSize = it) }, Modifier.weight(1f), "e.g. 100-200")
+                        SettingField(stringResource(R.string.delay_ms), settings.fragmentDelay, { settings = settings.copy(fragmentDelay = it) }, Modifier.weight(1f), "e.g. 1-5")
                     }
                 }
-                ToggleRow("Encrypted ClientHello", "Hides the server name of the calls to the WARP API.", settings.ech) {
+                ToggleRow(stringResource(R.string.encrypted_clienthello), stringResource(R.string.keys_ech_hint), settings.ech) {
                     settings = settings.copy(ech = it)
                 }
                 if (settings.ech) {
-                    SettingField("ECH DNS", settings.echDns, { settings = settings.copy(echDns = it) }, placeholder = "udp://1.1.1.1")
-                    SettingField("ECH domain", settings.echDomain, { settings = settings.copy(echDomain = it) }, placeholder = "cloudflare-ech.com")
+                    SettingField(stringResource(R.string.ech_dns), settings.echDns, { settings = settings.copy(echDns = it) }, placeholder = "udp://1.1.1.1")
+                    SettingField(stringResource(R.string.ech_domain), settings.echDomain, { settings = settings.copy(echDomain = it) }, placeholder = "cloudflare-ech.com")
                 }
-                ChoiceField("Fingerprint", Fingerprint.entries, settings.fingerprint, { it.label }) {
+                ChoiceField(stringResource(R.string.fingerprint), Fingerprint.entries, settings.fingerprint, { it.label }) {
                     settings = settings.copy(fingerprint = it)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (running) {
-                        PillButton("Cancel", onClick = { job?.cancel() }, color = Palette.Coral)
+                        PillButton(stringResource(R.string.cancel), onClick = { job?.cancel() }, color = Palette.Coral)
                     } else {
-                        PillButton("Register keys", filled = true, onClick = {
+                        PillButton(stringResource(R.string.register_keys), filled = true, onClick = {
                             val problem = Keys.problem(settings)
                             if (problem != null) {
                                 outcome = problem
@@ -127,7 +129,7 @@ fun KeysScreen(onBack: () -> Unit) {
                                 }
                             }
                         })
-                        PillButton("Delete keys", color = Palette.Coral, enabled = status.isNotEmpty(), onClick = {
+                        PillButton(stringResource(R.string.delete_keys), color = Palette.Coral, enabled = status.isNotEmpty(), onClick = {
                             scope.launch {
                                 Keys.clear(context)
                                 outcome = "The keys were deleted; the core registers new ones when it needs them."

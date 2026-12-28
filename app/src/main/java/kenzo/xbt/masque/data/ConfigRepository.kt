@@ -2,6 +2,7 @@ package kenzo.xbt.masque.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import kenzo.xbt.masque.core.SecureStore
 import org.json.JSONArray
 import org.json.JSONException
 import java.util.UUID
@@ -82,11 +83,11 @@ object ConfigRepository {
     private fun persist() {
         val array = JSONArray()
         _configs.value.forEach { array.put(it.toJson()) }
-        prefs.edit().putString(KEY_LIST, array.toString()).apply()
+        prefs.edit().putString(KEY_LIST, SecureStore.encrypt(array.toString())).apply()
     }
 
     private fun readList(): List<ServerConfig> {
-        val text = prefs.getString(KEY_LIST, null) ?: return emptyList()
+        val text = SecureStore.decrypt(prefs.getString(KEY_LIST, null) ?: return emptyList())
         return try {
             val array = JSONArray(text)
             List(array.length()) { ServerConfig.fromJson(array.getJSONObject(it)) }

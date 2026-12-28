@@ -47,6 +47,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.res.stringResource
 import androidx.core.content.ContextCompat
 import kenzo.xbt.masque.R
 import kenzo.xbt.masque.core.AppUpdate
@@ -120,18 +121,18 @@ private fun MasqueApp() {
     availableUpdate?.let { update ->
         AlertDialog(
             onDismissRequest = { availableUpdate = null },
-            title = { Text("Update available") },
-            text = { Text("MASQUE ${update.version} is available on GitHub.") },
+            title = { Text(stringResource(R.string.update_available)) },
+            text = { Text(stringResource(R.string.update_available_body, update.version)) },
             confirmButton = {
                 TextButton(
                     onClick = {
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
                         availableUpdate = null
                     },
-                ) { Text("Download") }
+                ) { Text(stringResource(R.string.download)) }
             },
             dismissButton = {
-                TextButton(onClick = { availableUpdate = null }) { Text("Later") }
+                TextButton(onClick = { availableUpdate = null }) { Text(stringResource(R.string.later)) }
             },
         )
     }
@@ -201,28 +202,28 @@ private fun MenuSheet(
             unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         NavigationDrawerItem(
-            label = { Text("Protocol Settings", style = MaterialTheme.typography.labelLarge) },
+            label = { Text(stringResource(R.string.protocol_settings), style = MaterialTheme.typography.labelLarge) },
             selected = false,
             onClick = onProtocolSettings,
             colors = colors,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
         NavigationDrawerItem(
-            label = { Text("Split tunneling", style = MaterialTheme.typography.labelLarge) },
+            label = { Text(stringResource(R.string.split_tunneling), style = MaterialTheme.typography.labelLarge) },
             selected = false,
             onClick = onSplitTunneling,
             colors = colors,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
         NavigationDrawerItem(
-            label = { Text("WARP Keys", style = MaterialTheme.typography.labelLarge) },
+            label = { Text(stringResource(R.string.warp_keys), style = MaterialTheme.typography.labelLarge) },
             selected = false,
             onClick = onKeys,
             colors = colors,
             modifier = Modifier.padding(horizontal = 12.dp),
         )
         NavigationDrawerItem(
-            label = { Text("About", style = MaterialTheme.typography.labelLarge) },
+            label = { Text(stringResource(R.string.about), style = MaterialTheme.typography.labelLarge) },
             selected = false,
             onClick = onAbout,
             colors = colors,
