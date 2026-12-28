@@ -52,6 +52,7 @@ import androidx.core.content.ContextCompat
 import kenzo.xbt.masque.R
 import kenzo.xbt.masque.core.AppUpdate
 import kenzo.xbt.masque.core.UpdateChecker
+import kenzo.xbt.masque.core.UpdateInstaller
 import kenzo.xbt.masque.core.VpnState
 import kenzo.xbt.masque.core.isRunning
 import kenzo.xbt.masque.service.MasqueVpnService
@@ -126,7 +127,7 @@ private fun MasqueApp() {
             confirmButton = {
                 TextButton(
                     onClick = {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)))
+                        scope.launch { UpdateInstaller.downloadAndInstall(context, update) }
                         availableUpdate = null
                     },
                 ) { Text(stringResource(R.string.download)) }

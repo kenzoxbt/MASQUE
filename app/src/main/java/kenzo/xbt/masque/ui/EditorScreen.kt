@@ -164,6 +164,8 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
         routeDirect = routeDirect,
     )
 
+    val pleaseWaitText = stringResource(R.string.please_wait)
+
     fun startScan() {
         if (torMode == TorMode.ONLY || psiphonMode == PsiphonMode.ONLY) {
             scanNote = "Gateway scanning is not used in Tor-only or Psiphon-only mode."
@@ -178,7 +180,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
         }
         problem = null
         scanning = true
-        scanNote = stringResource(R.string.please_wait)
+        scanNote = pleaseWaitText
         scanJob = scope.launch {
             try {
                 val outcome = Scanner.scan(context, draft) { /* Keep the pending state stable until a gateway is validated. */ }

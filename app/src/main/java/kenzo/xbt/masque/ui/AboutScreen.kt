@@ -35,6 +35,7 @@ import androidx.compose.ui.res.stringResource
 import kenzo.xbt.masque.BuildConfig
 import kenzo.xbt.masque.R
 import kenzo.xbt.masque.core.UpdateChecker
+import kenzo.xbt.masque.core.UpdateInstaller
 import kotlinx.coroutines.launch
 
 @Composable
@@ -44,7 +45,7 @@ fun AboutScreen(onBack: () -> Unit) {
     var updateStatus by remember { mutableStateOf<String?>(null) }
     var checkingUpdate by remember { mutableStateOf(false) }
     val upToDateText = stringResource(R.string.update_up_to_date)
-    val updateAvailableFormat = stringResource(R.string.update_version_available, "%1$s")
+    val updateAvailableFormat = stringResource(R.string.update_version_available, "%1\$s")
     ScreenFrame(stringResource(R.string.about), onBack) {
         Column(
             Modifier
@@ -93,6 +94,16 @@ fun AboutScreen(onBack: () -> Unit) {
                     }
                     Button(
                         onClick = {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://t.me/ReleasebyKENZO")),
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Telegram channel")
+                    }
+                    Button(
+                        onClick = {
                             checkingUpdate = true
                             updateStatus = null
                             scope.launch {
@@ -101,10 +112,8 @@ fun AboutScreen(onBack: () -> Unit) {
                                 if (update == null) {
                                     updateStatus = upToDateText
                                 } else {
-                                    updateStatus = updateAvailableFormat.replace("%1$s", update.version)
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, Uri.parse(update.releaseUrl)),
-                                    )
+                                    updateStatus = updateAvailableFormat.replace("%1\$s", update.version)
+                                    UpdateInstaller.downloadAndInstall(context, update)
                                 }
                             }
                         },

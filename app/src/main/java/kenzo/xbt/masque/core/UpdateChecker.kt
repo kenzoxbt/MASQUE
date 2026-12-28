@@ -1,5 +1,6 @@
 package kenzo.xbt.masque.core
 
+import android.os.Build
 import kenzo.xbt.masque.BuildConfig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -10,6 +11,7 @@ import java.net.URL
 data class AppUpdate(
     val version: String,
     val releaseUrl: String,
+    val downloadUrl: String,
 )
 
 object UpdateChecker {
@@ -29,8 +31,20 @@ object UpdateChecker {
             val latest = json.optString("tag_name").removePrefix("v").trim()
             val releaseUrl = json.optString("html_url").trim()
             if (latest.isBlank() || releaseUrl.isBlank()) return@withContext null
+            val assets = json.optJSONArray("assets")
+            var downloadUrl = releaseUrl
+            if (assets != null) {
+                val abi = Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
+                for (index in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(index) ?: continue
+                    if (asset.optString("name").contains(abi)) {
+                        downloadUrl = asset.optString("browser_download_url").ifBlank { releaseUrl }
+                        break
+                    }
+                }
+            }
             if (compareVersions(latest, BuildConfig.VERSION_NAME) > 0) {
-                AppUpdate(latest, releaseUrl)
+                AppUpdate(latest, releaseUrl, downloadUrl)
             } else {
                 null
             }

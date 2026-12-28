@@ -2,7 +2,8 @@
 
 MASQUE is an Android VPN client built on the [Aether](https://github.com/patterniha/Aether) core. It is designed for restricted networks and connects with one tap, while keeping the important connection settings available when you need them.
 
-**Download:** [Latest release](https://github.com/kenzoxbt/MASQUE/releases/latest)
+**Download:** [Latest release](https://github.com/kenzoxbt/MASQUE/releases/latest)  
+**Telegram:** [Release by KΞNZO](https://t.me/ReleasebyKENZO)
 
 <p align="center">
   <img src="docs/screenshots/connecting.jpg" alt="MASQUE connecting" width="260">
