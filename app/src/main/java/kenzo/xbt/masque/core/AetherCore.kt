@@ -267,7 +267,7 @@ object AetherCore {
             .redirectErrorStream(true)
         builder.environment().apply {
             // Do not let inherited AETHER_* variables silently change carrier, SNI, or identity behavior.
-            keys.removeAll { it.startsWith("AETHER_") }
+            this.keys.removeAll { it.startsWith("AETHER_") }
             put("HOME", workDir.absolutePath)
             put("TMPDIR", context.cacheDir.absolutePath)
             put("AETHER_CONFIG", File(workDir, Keys.BASE_FILE).absolutePath)
