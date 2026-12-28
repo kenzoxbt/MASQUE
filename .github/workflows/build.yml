@@ -499,6 +499,6 @@ jobs:
             echo "::error::Release $tag already exists; refusing to overwrite an existing release or asset."
             exit 1
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "MASQUE $VERSION" --notes "MASQUE $VERSION"
+          gh release create "$tag" --target "$GITHUB_SHA" --title "MASQUE $VERSION" --notes "## MASQUE $VERSION\n\nAndroid VPN client built on the Aether core.\n\n### Download\nChoose the APK for your device architecture:\n- arm64-v8a: most modern phones\n- armeabi-v7a: older 32-bit devices\n- x86 / x86_64: emulators and Intel devices\n\n### Links\n- Source: https://github.com/kenzoxbt/MASQUE\n- Telegram: https://t.me/ReleasebyKENZO\n\nRelease by ❰❰❰ KΞNZO ❱❱❱"
           gh release upload "$tag" "$APK_DIR"/MASQUE_*.apk
           echo "Release: $tag"
