@@ -29,21 +29,6 @@ import androidx.compose.ui.unit.sp
 import kenzo.xbt.masque.BuildConfig
 import kenzo.xbt.masque.R
 
-private val FEATURES = listOf(
-    "MASQUE (HTTP/3 & HTTP/2), with optional TLS ClientHello fragmentation on HTTP/2",
-    "WireGuard support",
-    "WireGuard over MASQUE (--gool), a WireGuard tunnel inside a MASQUE one for a different exit address",
-    "Nested WireGuard mode (--gool-classic), with both hops discovered by the scan or given by hand",
-    "Nested MASQUE mode (--mim), a MASQUE tunnel inside another one for a different exit address",
-    "Traffic obfuscation",
-    "Psiphon Exit, routing device traffic through Psiphon after the Aether tunnel",
-    "Routing rules by domain, address, or port",
-    "Upstream proxy support",
-    "Optional Tor exit",
-    "Network-aware automatic recovery after Wi-Fi/mobile-data changes and temporary internet loss",
-    "Local SOCKS5 proxy",
-)
-
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
     val context = LocalContext.current
@@ -67,31 +52,31 @@ fun AboutScreen(onBack: () -> Unit) {
             }
             MaterialCard(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Aether", color = Palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        "A censorship circumvention client designed for heavily restricted networks. It discovers reachable routes, establishes an encrypted tunnel, and exposes a local SOCKS5 proxy.",
+                        "MASQUE is an Android VPN client built on the Aether core. It connects with one tap and lets you configure the protocol, gateway, SNI, scan mode, fingerprint, routing, and optional exits.",
                         color = Palette.TextMuted,
                         fontSize = 14.sp,
                         lineHeight = 21.sp,
                     )
-                    Text(
-                        "It is built for environments where Deep Packet Inspection (DPI), protocol fingerprinting, UDP throttling, and endpoint blocking are common.",
-                        color = Palette.TextMuted,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                    )
-                    Text("Features", color = Palette.TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Text(
-                        "Automatic endpoint discovery with data-plane validation, so a gateway is trusted only after it carries traffic.",
-                        color = Palette.TextMuted,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                    )
-                    FEATURES.forEach { feature ->
-                        Row {
-                            Text("•", color = Palette.TextMuted, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, end = 8.dp))
-                            Text(feature, color = Palette.TextMuted, fontSize = 13.sp, lineHeight = 19.sp, modifier = Modifier.weight(1f))
-                        }
+                    Button(
+                        onClick = {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/kenzoxbt/MASQUE")),
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("MASQUE on GitHub")
+                    }
+                    Button(
+                        onClick = {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/patterniha/Aether")),
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("Aether project")
                     }
                 }
             }

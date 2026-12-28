@@ -1,41 +1,70 @@
 # MASQUE
 
-A small Android client that builds Aether tunnel configurations and connects with a single tap.
+MASQUE is an Android VPN client built on the [Aether](https://github.com/patterniha/Aether) core. It is designed for restricted networks and connects with one tap, while keeping the important connection settings available when you need them.
 
-- One Start / Stop button on the main screen.
-- A hamburger menu with **Protocol Settings**, **WARP Keys** and **About**.
-- Per-config settings, as in PattNG: remarks; protocol (MASQUE, WireGuard, WARP-in-WARP, MASQUE-in-MASQUE, WireGuard over MASQUE / Gool); a fixed gateway address and port, or an outer and inner hop for the two-hop protocols; MASQUE transport (HTTP/3 or HTTP/2), MASQUE SNI, Fragment ClientHello (HTTP/2), Encrypted ClientHello (DNS and domain) and TLS fingerprint (Chrome, Chrome 120, Firefox, Python, Go); scan mode, obfuscation, IP version, DNS, upstream SOCKS5/HTTP proxy, Tor exit, block/direct routing rules (domains, IP/CIDR, ports and keywords), and an exit-country rule with the **Foreign Country IP** switch (`!IR`).
-- **Scan** button in the editor: runs the core's scan for up to ten minutes and writes the gateway it found into the address fields. Leave them empty to scan on every connect instead.
-- **WARP Keys** page: registers new WARP keys with the calls to the WARP API sent to another address, given another server name, fragmented, or hidden with Encrypted ClientHello.
-- An orange protocol tag under each config name and a Test button that reports whether the config works and its ping.
+**Download:** [Latest release](https://github.com/kenzoxbt/MASQUE/releases/latest)
+
+## Features
+
+- MASQUE over HTTP/3 or HTTP/2, with configurable SNI and TLS fingerprint
+- WireGuard, WARP-in-WARP, MASQUE-in-MASQUE, and WireGuard over MASQUE
+- Automatic gateway discovery or a fixed gateway address
+- Scan modes, traffic obfuscation, IPv4/IPv6 selection, and custom DNS
+- Routing rules by domain, IP/CIDR, port, and keyword
+- Optional Tor and Psiphon exits
+- Upstream SOCKS5/HTTP proxy support
+- WARP key registration and management
+- Automatic recovery after network changes
+- Local SOCKS5 proxy
 
 ## How it works
 
-The Aether core runs as a child process and serves a local SOCKS5 listener on `127.0.0.1:10819`. When Tor exit is enabled, the app forwards device traffic to the separate Tor SOCKS5 listener on `127.0.0.1:10820`. Tor carries TCP only; UDP/QUIC and UDP-based DNS may not work in this mode:
+The Aether core runs as a child process and exposes a local SOCKS5 listener on `127.0.0.1:10819`. Android VPN traffic is forwarded to that listener with hev-socks5-tunnel. MASQUE excludes itself from the VPN so the core can reach the selected gateway directly.
 
-```
-aether --bind 127.0.0.1:10819 --protocol wg --scan balanced --ip v4 --quick-reconnect
-```
+Tor exit mode uses a separate local SOCKS5 listener on `127.0.0.1:10820`. Tor carries TCP only, so UDP/QUIC and UDP-based DNS may not work in that mode.
 
-hev-socks5-tunnel moves the packets of the Android VPN interface to that listener. The app is excluded from the VPN, so the core's own connections leave directly.
+## Privacy and security
+
+- No analytics, advertising, or tracking SDKs
+- No account is required
+- Configurations and WARP keys stay in the app's private storage
+- Android backup is disabled for the app
+- Traffic leaves through the gateway and optional exit services you select
+
+Read [PRIVACY.md](PRIVACY.md) for the full privacy notes. Please review the configuration before connecting, especially when using third-party gateways, upstream proxies, Tor, or Psiphon.
 
 ## Build
 
-The manually dispatched workflow in `.github/workflows/build.yml` builds Aether 2.5.4 from the pinned patterniha/Aether commit with the Tor feature enabled, plus Psiphon, Lyrebird, Xray/AndroidLibXrayLite, and hev-socks5-tunnel 2.9.3. It builds and signs exactly four ABI-specific APKs (`armeabi-v7a`, `arm64-v8a`, `x86`, and `x86_64`) and publishes only those APKs to a GitHub Release. No universal APK is generated and no Actions artifacts are used.
+The manually dispatched workflow in `.github/workflows/build.yml` builds the pinned Aether core and the required native components, then signs and publishes exactly four ABI-specific APKs:
 
-The Android application ID is `kenzo.xbt.masque`. It is a clean identity and does not upgrade or inherit data from builds that used another application ID.
+- `armeabi-v7a`
+- `arm64-v8a`
+- `x86`
+- `x86_64`
 
-Repository secrets required for the signed release:
+No universal APK and no GitHub Actions artifacts are produced.
+
+The Android application ID is `kenzo.xbt.masque`. It does not upgrade or inherit data from builds that used another application ID.
+
+Signed releases require these repository secrets:
 
 | Secret | Content |
 | --- | --- |
-| `KEYSTORE_BASE64` | the keystore file, base64 encoded |
-| `KEYSTORE_PASSWORD` | keystore password |
-| `KEY_ALIAS` | key alias |
-| `KEY_PASSWORD` | key password |
+| `KEYSTORE_BASE64` | Base64-encoded keystore |
+| `KEYSTORE_PASSWORD` | Keystore password |
+| `KEY_ALIAS` | Key alias |
+| `KEY_PASSWORD` | Key password |
 
-Run it manually from **Actions → Build and release → Run workflow** on `main`. The release tag is `v` plus `versionName` from `app/build.gradle.kts`.
+Run the workflow manually from **Actions → Build and release → Run workflow** on `main`. The release tag is `v` plus `versionName` from `app/build.gradle.kts`.
+
+## Credits
+
+- [Aether](https://github.com/patterniha/Aether) — tunnel core
+- [PattNG](https://github.com/patterniha/PattNG) — configuration and integration reference
+- Psiphon, Lyrebird, Xray/AndroidLibXrayLite, and hev-socks5-tunnel
+
+See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for component versions, licenses, and source links.
 
 ## License
 
-AGPL-3.0, see `LICENSE`. Third-party components are listed in `THIRD_PARTY_NOTICES.md`.
+MASQUE is free software under the [AGPL-3.0](LICENSE). It is an independent project and is not an official product of Aether, PattNG, Cloudflare, Psiphon, Tor, or Xray.
