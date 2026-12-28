@@ -126,13 +126,11 @@ private val MasqueShapes = Shapes(
 
 val VazirmatnFontFamily = FontFamily(
     Font(R.font.vazirmatn_regular, FontWeight.Normal),
-    Font(R.font.vazirmatn_medium, FontWeight.Medium),
     Font(R.font.vazirmatn_bold, FontWeight.Bold),
 )
 
 val CodeFontFamily = FontFamily(
     Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
-    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
 )
 
 private fun typographyWith(fontFamily: FontFamily): Typography {
