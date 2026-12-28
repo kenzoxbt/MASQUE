@@ -78,10 +78,19 @@ class MasqueVpnService : VpnService() {
 
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            updateNetwork(network, false)
+            val capabilities = connectivityManager?.getNetworkCapabilities(network)
+            // registerDefaultNetworkCallback also reports our own VPN once it becomes the
+            // default network. Treating that as an underlying-network change tears the
+            // tunnel down immediately after Connected and creates a reconnect loop.
+            if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) return
+            updateNetwork(
+                network,
+                capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
+            )
         }
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
+            if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return
             // Do not require Android validation: on filtered networks the captive-portal probe can fail
             // while QUIC to the gateway still works. Tunnel readiness is the real validation.
             val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -133,7 +142,14 @@ class MasqueVpnService : VpnService() {
     private fun registerNetworkMonitor() {
         val manager = getSystemService(ConnectivityManager::class.java)
         connectivityManager = manager
-        val active = manager.activeNetwork
+        val active = manager.activeNetwork?.takeUnless { network ->
+            manager.getNetworkCapabilities(network)
+                ?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true
+        } ?: manager.allNetworks.firstOrNull { network ->
+            val capabilities = manager.getNetworkCapabilities(network)
+            capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) != true &&
+                capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+        }
         val capabilities = active?.let(manager::getNetworkCapabilities)
         val validated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         networkState.value = NetworkSnapshot(active, validated, if (active != null) 1L else 0L)
