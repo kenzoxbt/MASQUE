@@ -117,21 +117,32 @@ class MasqueVpnService : VpnService() {
             endByRequest()
             return START_NOT_STICKY
         }
+        if (intent?.action == ACTION_RESTART) {
+            setAutoResume(true)
+            scope.launch {
+                session?.cancelAndJoin()
+                session = null
+                startSession()
+            }
+            return START_STICKY
+        }
         if (intent == null && !shouldAutoResume()) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
 
         setAutoResume(true)
-        if (session?.isActive != true) {
-            val config = ConfigRepository.active()
-            val configName = config?.remark?.trim().orEmpty().ifBlank { "VPN" }
-            VpnState.setSessionConfig(config)
-            val status = if (networkState.value.validated) "Connecting…" else "Waiting for internet…"
-            startForeground(NOTIFICATION_ID, notification(configName, status, withStop = true))
-            session = scope.launch { runSession(config) }
-        }
+        if (session?.isActive != true) startSession()
         return START_STICKY
+    }
+
+    private fun startSession() {
+        val config = ConfigRepository.active()
+        val configName = config?.remark?.trim().orEmpty().ifBlank { "VPN" }
+        VpnState.setSessionConfig(config)
+        val status = if (networkState.value.validated) "Connecting…" else "Waiting for internet…"
+        startForeground(NOTIFICATION_ID, notification(configName, status, withStop = true))
+        session = scope.launch { runSession(config) }
     }
 
     override fun onRevoke() {
@@ -542,7 +553,12 @@ class MasqueVpnService : VpnService() {
                 this, 1, stopIntent(this),
                 PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
             )
+            val restart = PendingIntent.getService(
+                this, 2, restartIntent(this),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
             builder.addAction(Notification.Action.Builder(null, "Disconnect", stop).build())
+            builder.addAction(Notification.Action.Builder(null, "Restart", restart).build())
         }
         return builder.build()
     }
@@ -553,6 +569,7 @@ class MasqueVpnService : VpnService() {
 
     companion object {
         private const val ACTION_STOP = "kenzo.xbt.masque.STOP"
+        private const val ACTION_RESTART = "kenzo.xbt.masque.RESTART"
         private const val CHANNEL_ID = "masque_status"
         private const val NOTIFICATION_ID = 1
         private const val MTU = 1500
@@ -573,5 +590,8 @@ class MasqueVpnService : VpnService() {
 
         private fun stopIntent(context: Context) =
             Intent(context, MasqueVpnService::class.java).setAction(ACTION_STOP)
+
+        private fun restartIntent(context: Context) =
+            Intent(context, MasqueVpnService::class.java).setAction(ACTION_RESTART)
     }
 }
