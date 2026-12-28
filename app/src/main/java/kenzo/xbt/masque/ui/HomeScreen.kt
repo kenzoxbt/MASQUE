@@ -400,7 +400,7 @@ private fun StatusBlock(
         else -> ""
     }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(title, color = titleColor, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+        Text(title, color = titleColor, fontSize = 22.sp, fontWeight = FontWeight.Bold, fontFamily = CodeFontFamily, textAlign = TextAlign.Center)
         if (configName.isNotBlank()) {
             Spacer(Modifier.height(5.dp))
             Text(configName, color = LegacyMuted, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -417,13 +417,14 @@ private fun StatusBlock(
         }
         Spacer(Modifier.height(6.dp))
         if (phase == Phase.CONNECTED || phase == Phase.RECONNECTING) {
-            Text(formatElapsed(elapsed), color = LegacyMuted, fontSize = 16.sp, letterSpacing = 2.sp)
+            Text(formatElapsed(elapsed), color = LegacyMuted, fontSize = 16.sp, fontFamily = CodeFontFamily, letterSpacing = 2.sp)
         }
         if (note.isNotBlank()) {
             Text(
                 note,
                 color = LegacyMuted,
                 fontSize = 12.sp,
+                fontFamily = CodeFontFamily,
                 textAlign = TextAlign.Center,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,

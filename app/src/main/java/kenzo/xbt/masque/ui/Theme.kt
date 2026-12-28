@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -11,7 +12,13 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import kenzo.xbt.masque.R
 import androidx.compose.ui.unit.dp
 
 /**
@@ -117,9 +124,43 @@ private val MasqueShapes = Shapes(
     extraLarge = RoundedCornerShape(32.dp),
 )
 
+val VazirmatnFontFamily = FontFamily(
+    Font(R.font.vazirmatn_regular, FontWeight.Normal),
+    Font(R.font.vazirmatn_medium, FontWeight.Medium),
+    Font(R.font.vazirmatn_bold, FontWeight.Bold),
+)
+
+val CodeFontFamily = FontFamily(
+    Font(R.font.jetbrains_mono_regular, FontWeight.Normal),
+    Font(R.font.jetbrains_mono_medium, FontWeight.Medium),
+)
+
+private fun typographyWith(fontFamily: FontFamily): Typography {
+    val base = Typography()
+    fun style(textStyle: TextStyle) = textStyle.copy(fontFamily = fontFamily)
+    return Typography(
+        displayLarge = style(base.displayLarge),
+        displayMedium = style(base.displayMedium),
+        displaySmall = style(base.displaySmall),
+        headlineLarge = style(base.headlineLarge),
+        headlineMedium = style(base.headlineMedium),
+        headlineSmall = style(base.headlineSmall),
+        titleLarge = style(base.titleLarge),
+        titleMedium = style(base.titleMedium),
+        titleSmall = style(base.titleSmall),
+        bodyLarge = style(base.bodyLarge),
+        bodyMedium = style(base.bodyMedium),
+        bodySmall = style(base.bodySmall),
+        labelLarge = style(base.labelLarge),
+        labelMedium = style(base.labelMedium),
+        labelSmall = style(base.labelSmall),
+    )
+}
+
 @Composable
 fun MasqueTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
+    val isPersian = LocalConfiguration.current.locales[0].language == "fa"
     val darkTheme = isSystemInDarkTheme()
     val colorScheme = when {
         Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && darkTheme -> dynamicDarkColorScheme(context)
@@ -130,6 +171,7 @@ fun MasqueTheme(content: @Composable () -> Unit) {
 
     MaterialTheme(
         colorScheme = colorScheme,
+        typography = if (isPersian) typographyWith(VazirmatnFontFamily) else Typography(),
         shapes = MasqueShapes,
         content = content,
     )
