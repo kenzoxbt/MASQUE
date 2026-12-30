@@ -58,7 +58,7 @@ fun SettingField(
 ) {
     OutlinedTextField(
         value = value,
-        onValueChange = { onChange(it.take(200)) },
+        onValueChange = { onChange(it.take(8000)) },
         label = { Text(label) },
         placeholder = { if (placeholder.isNotEmpty()) Text(placeholder) },
         singleLine = true,

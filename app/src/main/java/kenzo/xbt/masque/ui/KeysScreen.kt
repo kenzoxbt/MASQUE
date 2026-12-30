@@ -94,6 +94,16 @@ fun KeysScreen(onBack: () -> Unit) {
                     SettingField(stringResource(R.string.ech_dns), settings.echDns, { settings = settings.copy(echDns = it) }, placeholder = "udp://1.1.1.1")
                     SettingField(stringResource(R.string.ech_domain), settings.echDomain, { settings = settings.copy(echDomain = it) }, placeholder = "cloudflare-ech.com")
                 }
+                SettingField("Register via (tor/psiphon, empty = direct)", settings.registerVia, { settings = settings.copy(registerVia = it) }, placeholder = "tor")
+                SettingField("Zero Trust team", settings.team, { settings = settings.copy(team = it) })
+                SettingField("Access client ID", settings.accessId, { settings = settings.copy(accessId = it) })
+                SettingField("Access client secret", settings.accessSecret, { settings = settings.copy(accessSecret = it) })
+                SettingField("Access email", settings.accessEmail, { settings = settings.copy(accessEmail = it) })
+                SettingField("Access token (JWT)", settings.accessToken, { settings = settings.copy(accessToken = it) })
+                ToggleRow("Zero Trust gateway", "", settings.gateway) { settings = settings.copy(gateway = it) }
+                SettingField("ECH key (Base64, empty = auto)", settings.echKey, { settings = settings.copy(echKey = it) })
+                ToggleRow("Verify TLS certificates", "", settings.tlsVerify) { settings = settings.copy(tlsVerify = it) }
+                ToggleRow("Insecure (skip root checks)", "", settings.insecure) { settings = settings.copy(insecure = it) }
                 ChoiceField(stringResource(R.string.fingerprint), Fingerprint.entries, settings.fingerprint, { it.label }) {
                     settings = settings.copy(fingerprint = it)
                 }

@@ -25,6 +25,16 @@ object KeysStore {
                 ech = json.optBoolean("ech", false),
                 echDns = json.optString("echDns"),
                 echDomain = json.optString("echDomain"),
+                registerVia = json.optString("registerVia"),
+                team = json.optString("team"),
+                accessId = json.optString("accessId"),
+                accessSecret = json.optString("accessSecret"),
+                accessEmail = json.optString("accessEmail"),
+                accessToken = json.optString("accessToken"),
+                echKey = json.optString("echKey"),
+                gateway = json.optBoolean("gateway", false),
+                tlsVerify = json.optBoolean("tlsVerify", false),
+                insecure = json.optBoolean("insecure", false),
                 fingerprint = Fingerprint.entries.firstOrNull { it.name == json.optString("fingerprint") } ?: Fingerprint.CHROME,
             )
         } catch (ignored: JSONException) {
@@ -44,6 +54,16 @@ object KeysStore {
             .put("ech", settings.ech)
             .put("echDns", settings.echDns)
             .put("echDomain", settings.echDomain)
+            .put("registerVia", settings.registerVia)
+            .put("team", settings.team)
+            .put("accessId", settings.accessId)
+            .put("accessSecret", settings.accessSecret)
+            .put("accessEmail", settings.accessEmail)
+            .put("accessToken", settings.accessToken)
+            .put("echKey", settings.echKey)
+            .put("gateway", settings.gateway)
+            .put("tlsVerify", settings.tlsVerify)
+            .put("insecure", settings.insecure)
             .put("fingerprint", settings.fingerprint.name)
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, SecureStore.encrypt(json.toString())).apply()
     }

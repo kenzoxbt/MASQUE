@@ -100,6 +100,58 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
     var xrayTcpUserTimeout by rememberSaveable { mutableStateOf(existing?.xrayTcpUserTimeout.orEmpty()) }
     var routeBlock by rememberSaveable { mutableStateOf(existing?.routeBlock.orEmpty()) }
     var routeDirect by rememberSaveable { mutableStateOf(existing?.routeDirect.orEmpty()) }
+    var team by rememberSaveable { mutableStateOf(existing?.team.orEmpty()) }
+    var accessId by rememberSaveable { mutableStateOf(existing?.accessId.orEmpty()) }
+    var accessSecret by rememberSaveable { mutableStateOf(existing?.accessSecret.orEmpty()) }
+    var accessEmail by rememberSaveable { mutableStateOf(existing?.accessEmail.orEmpty()) }
+    var accessToken by rememberSaveable { mutableStateOf(existing?.accessToken.orEmpty()) }
+    var httpProxy by rememberSaveable { mutableStateOf(existing?.httpProxy.orEmpty()) }
+    var torHttp by rememberSaveable { mutableStateOf(existing?.torHttp.orEmpty()) }
+    var psiphonHttp by rememberSaveable { mutableStateOf(existing?.psiphonHttp.orEmpty()) }
+    var echKey by rememberSaveable { mutableStateOf(existing?.echKey.orEmpty()) }
+    var tlsCiphers by rememberSaveable { mutableStateOf(existing?.tlsCiphers.orEmpty()) }
+    var tls13Ciphers by rememberSaveable { mutableStateOf(existing?.tls13Ciphers.orEmpty()) }
+    var tlsGroups by rememberSaveable { mutableStateOf(existing?.tlsGroups.orEmpty()) }
+    var tlsKeyShares by rememberSaveable { mutableStateOf(existing?.tlsKeyShares.orEmpty()) }
+    var tlsSigalgs by rememberSaveable { mutableStateOf(existing?.tlsSigalgs.orEmpty()) }
+    var tlsCertCompression by rememberSaveable { mutableStateOf(existing?.tlsCertCompression.orEmpty()) }
+    var tlsAlps by rememberSaveable { mutableStateOf(existing?.tlsAlps.orEmpty()) }
+    var tlsTrustAnchors by rememberSaveable { mutableStateOf(existing?.tlsTrustAnchors.orEmpty()) }
+    var tlsServerPadding by rememberSaveable { mutableStateOf(existing?.tlsServerPadding.orEmpty()) }
+    var validateSecs by rememberSaveable { mutableStateOf(existing?.validateSecs.orEmpty()) }
+    var startupSecs by rememberSaveable { mutableStateOf(existing?.startupSecs.orEmpty()) }
+    var reconnectSecs by rememberSaveable { mutableStateOf(existing?.reconnectSecs.orEmpty()) }
+    var exitLocSecs by rememberSaveable { mutableStateOf(existing?.exitLocSecs.orEmpty()) }
+    var wgKeepalive by rememberSaveable { mutableStateOf(existing?.wgKeepalive.orEmpty()) }
+    var h2Peer by rememberSaveable { mutableStateOf(existing?.h2Peer.orEmpty()) }
+    var torBridgeFile by rememberSaveable { mutableStateOf(existing?.torBridgeFile.orEmpty()) }
+    var torPt by rememberSaveable { mutableStateOf(existing?.torPt.orEmpty()) }
+    var torRelayPorts by rememberSaveable { mutableStateOf(existing?.torRelayPorts.orEmpty()) }
+    var torRelayCount by rememberSaveable { mutableStateOf(existing?.torRelayCount.orEmpty()) }
+    var psiphonConfig by rememberSaveable { mutableStateOf(existing?.psiphonConfig.orEmpty()) }
+    var psiphonServerEntries by rememberSaveable { mutableStateOf(existing?.psiphonServerEntries.orEmpty()) }
+    var apiAddress by rememberSaveable { mutableStateOf(existing?.apiAddress.orEmpty()) }
+    var apiSni by rememberSaveable { mutableStateOf(existing?.apiSni.orEmpty()) }
+    var apiHost by rememberSaveable { mutableStateOf(existing?.apiHost.orEmpty()) }
+    var mark by rememberSaveable { mutableStateOf(existing?.mark.orEmpty()) }
+    var perf by rememberSaveable { mutableStateOf(existing?.perf.orEmpty()) }
+    var logLevel by rememberSaveable { mutableStateOf(existing?.logLevel.orEmpty()) }
+    var statsSecs by rememberSaveable { mutableStateOf(existing?.statsSecs.orEmpty()) }
+    var routesFile by rememberSaveable { mutableStateOf(existing?.routesFile.orEmpty()) }
+    var gateway by rememberSaveable { mutableStateOf(existing?.gateway ?: false) }
+    var lanSocks by rememberSaveable { mutableStateOf(existing?.lanSocks ?: false) }
+    var tlsVerify by rememberSaveable { mutableStateOf(existing?.tlsVerify ?: false) }
+    var insecure by rememberSaveable { mutableStateOf(existing?.insecure ?: false) }
+    var disableGrease by rememberSaveable { mutableStateOf(existing?.disableGrease ?: false) }
+    var echGrease by rememberSaveable { mutableStateOf(existing?.echGrease ?: false) }
+    var disableOcsp by rememberSaveable { mutableStateOf(existing?.disableOcsp ?: false) }
+    var disableSct by rememberSaveable { mutableStateOf(existing?.disableSct ?: false) }
+    var disableSessionTicket by rememberSaveable { mutableStateOf(existing?.disableSessionTicket ?: false) }
+    var disableExtensionPermutation by rememberSaveable { mutableStateOf(existing?.disableExtensionPermutation ?: false) }
+    var noDataCheck by rememberSaveable { mutableStateOf(existing?.noDataCheck ?: false) }
+    var noProfileRetry by rememberSaveable { mutableStateOf(existing?.noProfileRetry ?: false) }
+    var noQuicV2 by rememberSaveable { mutableStateOf(existing?.noQuicV2 ?: false) }
+    var stats by rememberSaveable { mutableStateOf(existing?.stats ?: false) }
 
     var problem by remember { mutableStateOf<String?>(null) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
@@ -162,6 +214,58 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
         xrayTcpUserTimeout = xrayTcpUserTimeout,
         routeBlock = routeBlock,
         routeDirect = routeDirect,
+        team = team,
+        accessId = accessId,
+        accessSecret = accessSecret,
+        accessEmail = accessEmail,
+        accessToken = accessToken,
+        httpProxy = httpProxy,
+        torHttp = torHttp,
+        psiphonHttp = psiphonHttp,
+        echKey = echKey,
+        tlsCiphers = tlsCiphers,
+        tls13Ciphers = tls13Ciphers,
+        tlsGroups = tlsGroups,
+        tlsKeyShares = tlsKeyShares,
+        tlsSigalgs = tlsSigalgs,
+        tlsCertCompression = tlsCertCompression,
+        tlsAlps = tlsAlps,
+        tlsTrustAnchors = tlsTrustAnchors,
+        tlsServerPadding = tlsServerPadding,
+        validateSecs = validateSecs,
+        startupSecs = startupSecs,
+        reconnectSecs = reconnectSecs,
+        exitLocSecs = exitLocSecs,
+        wgKeepalive = wgKeepalive,
+        h2Peer = h2Peer,
+        torBridgeFile = torBridgeFile,
+        torPt = torPt,
+        torRelayPorts = torRelayPorts,
+        torRelayCount = torRelayCount,
+        psiphonConfig = psiphonConfig,
+        psiphonServerEntries = psiphonServerEntries,
+        apiAddress = apiAddress,
+        apiSni = apiSni,
+        apiHost = apiHost,
+        mark = mark,
+        perf = perf,
+        logLevel = logLevel,
+        statsSecs = statsSecs,
+        routesFile = routesFile,
+        gateway = gateway,
+        lanSocks = lanSocks,
+        tlsVerify = tlsVerify,
+        insecure = insecure,
+        disableGrease = disableGrease,
+        echGrease = echGrease,
+        disableOcsp = disableOcsp,
+        disableSct = disableSct,
+        disableSessionTicket = disableSessionTicket,
+        disableExtensionPermutation = disableExtensionPermutation,
+        noDataCheck = noDataCheck,
+        noProfileRetry = noProfileRetry,
+        noQuicV2 = noQuicV2,
+        stats = stats,
     )
 
     val pleaseWaitText = stringResource(R.string.please_wait)
@@ -376,6 +480,61 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 Hint(stringResource(R.string.routing_hint))
             }
 
+            Section("Advanced Aether") {
+                Hint("Zero Trust, local proxies, TLS, timing, Tor/Psiphon and core options. Empty fields keep core defaults.")
+                SettingField("Zero Trust team", team, { team = it })
+                SettingField("Access client ID", accessId, { accessId = it })
+                SettingField("Access client secret", accessSecret, { accessSecret = it })
+                SettingField("Access email (one-time code)", accessEmail, { accessEmail = it })
+                SettingField("Access token (JWT)", accessToken, { accessToken = it })
+                SettingField("Local HTTP CONNECT proxy", httpProxy, { httpProxy = it })
+                SettingField("Tor HTTP proxy", torHttp, { torHttp = it })
+                SettingField("Psiphon HTTP proxy", psiphonHttp, { psiphonHttp = it })
+                SettingField("ECH key (Base64, empty = auto)", echKey, { echKey = it })
+                SettingField("TLS 1.2 ciphers", tlsCiphers, { tlsCiphers = it })
+                SettingField("TLS 1.3 ciphers", tls13Ciphers, { tls13Ciphers = it })
+                SettingField("TLS groups", tlsGroups, { tlsGroups = it })
+                SettingField("TLS key shares", tlsKeyShares, { tlsKeyShares = it })
+                SettingField("TLS signature algorithms", tlsSigalgs, { tlsSigalgs = it })
+                SettingField("TLS cert compression", tlsCertCompression, { tlsCertCompression = it })
+                SettingField("TLS ALPS (new/old)", tlsAlps, { tlsAlps = it })
+                SettingField("TLS trust anchors", tlsTrustAnchors, { tlsTrustAnchors = it })
+                SettingField("TLS server padding", tlsServerPadding, { tlsServerPadding = it })
+                SettingField("Validate seconds", validateSecs, { validateSecs = it })
+                SettingField("Startup seconds", startupSecs, { startupSecs = it })
+                SettingField("Reconnect seconds", reconnectSecs, { reconnectSecs = it })
+                SettingField("Exit location recheck seconds", exitLocSecs, { exitLocSecs = it })
+                SettingField("WireGuard keepalive seconds", wgKeepalive, { wgKeepalive = it })
+                SettingField("HTTP/2 peer (ip:port)", h2Peer, { h2Peer = it })
+                MultilineSettingField("Tor bridge file content", torBridgeFile, { torBridgeFile = it })
+                SettingField("Tor pluggable transport", torPt, { torPt = it })
+                SettingField("Tor relay ports (web/any)", torRelayPorts, { torRelayPorts = it })
+                SettingField("Tor relay count", torRelayCount, { torRelayCount = it })
+                MultilineSettingField("Psiphon config JSON", psiphonConfig, { psiphonConfig = it })
+                MultilineSettingField("Psiphon server entries", psiphonServerEntries, { psiphonServerEntries = it })
+                SettingField("WARP API address", apiAddress, { apiAddress = it })
+                SettingField("WARP API SNI", apiSni, { apiSni = it })
+                SettingField("WARP API host", apiHost, { apiHost = it })
+                SettingField("Firewall mark (SO_MARK)", mark, { mark = it })
+                SettingField("Performance (low/medium/high)", perf, { perf = it })
+                SettingField("Log level", logLevel, { logLevel = it })
+                SettingField("Stats interval seconds", statsSecs, { statsSecs = it })
+                MultilineSettingField("Routes file content", routesFile, { routesFile = it })
+                ToggleRow("Zero Trust gateway", "", gateway) { gateway = it }
+                ToggleRow("Share SOCKS5 on LAN (0.0.0.0)", "", lanSocks) { lanSocks = it }
+                ToggleRow("Verify TLS certificates", "", tlsVerify) { tlsVerify = it }
+                ToggleRow("Insecure (skip root checks)", "", insecure) { insecure = it }
+                ToggleRow("Disable GREASE", "", disableGrease) { disableGrease = it }
+                ToggleRow("ECH GREASE", "", echGrease) { echGrease = it }
+                ToggleRow("Disable OCSP stapling", "", disableOcsp) { disableOcsp = it }
+                ToggleRow("Disable SCT", "", disableSct) { disableSct = it }
+                ToggleRow("Disable session ticket", "", disableSessionTicket) { disableSessionTicket = it }
+                ToggleRow("Disable extension permutation", "", disableExtensionPermutation) { disableExtensionPermutation = it }
+                ToggleRow("Skip data-plane check", "", noDataCheck) { noDataCheck = it }
+                ToggleRow("No WireGuard profile retry", "", noProfileRetry) { noProfileRetry = it }
+                ToggleRow("No QUIC v2 opener", "", noQuicV2) { noQuicV2 = it }
+                ToggleRow("Log traffic stats", "", stats) { stats = it }
+            }
             } else {
                 Section(stringResource(R.string.section_xray_masque)) {
                     SettingField(stringResource(R.string.masque_uri), xrayMasqueUri, { xrayMasqueUri = it }, placeholder = "masque://PRIVATE_KEY@server.example:443?publickey=PUBLIC_KEY&alpn=h3")

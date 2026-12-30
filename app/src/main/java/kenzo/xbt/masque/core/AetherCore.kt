@@ -81,7 +81,10 @@ object AetherCore {
             if (handshakeViaUsesPsiphon) it.uppercase() else it
         }
 
-        add("--bind"); add("$LOOPBACK:$corePort")
+        add("--bind"); add("${if (config.lanSocks) "0.0.0.0" else LOOPBACK}:$corePort")
+        config.httpProxy.trim().takeIf { it.isNotEmpty() }?.let { add("--http-proxy"); add(it) }
+        config.torHttp.trim().takeIf { it.isNotEmpty() && torMode != TorMode.OFF }?.let { add("--tor-http"); add(it) }
+        config.psiphonHttp.trim().takeIf { it.isNotEmpty() && psiphonMode != PsiphonMode.OFF }?.let { add("--psiphon-http"); add(it) }
         if (!onlyExit) {
             add("--protocol"); add(protocol.core)
             if (protocol == Protocol.WARP_IN_WARP) add("--gool-classic")
@@ -94,6 +97,46 @@ object AetherCore {
             config.upstreamProxy.trim().takeIf { it.isNotEmpty() }?.let { add("--upstream"); add(it) }
             config.routeBlock.trim().takeIf { it.isNotEmpty() }?.let { add("--route-block"); add(it) }
             config.routeDirect.trim().takeIf { it.isNotEmpty() }?.let { add("--route-direct"); add(it) }
+            // Zero Trust / advanced Aether options
+            config.team.trim().takeIf { it.isNotEmpty() }?.let { add("--team"); add(it) }
+            config.accessId.trim().takeIf { it.isNotEmpty() }?.let { add("--access-id"); add(it) }
+            config.accessSecret.trim().takeIf { it.isNotEmpty() }?.let { add("--access-secret"); add(it) }
+            config.accessEmail.trim().takeIf { it.isNotEmpty() }?.let { add("--access-email"); add(it) }
+            config.accessToken.trim().takeIf { it.isNotEmpty() }?.let { add("--access-token"); add(it) }
+            if (config.gateway) add("--gateway")
+            config.apiAddress.trim().takeIf { it.isNotEmpty() }?.let { add("--api-address"); add(it) }
+            config.apiSni.trim().takeIf { it.isNotEmpty() }?.let { add("--api-sni"); add(it) }
+            config.apiHost.trim().takeIf { it.isNotEmpty() }?.let { add("--api-host"); add(it) }
+            config.mark.trim().takeIf { it.isNotEmpty() }?.let { add("--mark"); add(it) }
+            config.perf.trim().takeIf { it.isNotEmpty() }?.let { add("--perf"); add(it.lowercase()) }
+            if (config.stats) { add("--stats"); config.statsSecs.trim().takeIf { it.isNotEmpty() }?.let { add("--stats-secs"); add(it) } }
+            config.exitLocSecs.trim().takeIf { it.isNotEmpty() }?.let { add("--exit-loc-secs"); add(it) }
+            if (config.noDataCheck) add("--no-data-check")
+            config.validateSecs.trim().takeIf { it.isNotEmpty() }?.let { add("--validate-secs"); add(it) }
+            config.startupSecs.trim().takeIf { it.isNotEmpty() }?.let { add("--startup-secs"); add(it) }
+            config.reconnectSecs.trim().takeIf { it.isNotEmpty() }?.let { add("--reconnect-secs"); add(it) }
+            config.wgKeepalive.trim().takeIf { it.isNotEmpty() }?.let { add("--keepalive"); add(it) }
+            if (config.noProfileRetry) add("--no-profile-retry")
+            if (config.noQuicV2) add("--no-quic-v2")
+            config.h2Peer.trim().takeIf { it.isNotEmpty() }?.let { add("--h2-peer"); add(it) }
+            config.routesFile.trim().takeIf { it.isNotEmpty() }?.let { add("--routes"); add(it) }
+            if (config.tlsVerify) add("--tls-verify")
+            if (config.insecure) add("--insecure")
+            config.tlsCiphers.trim().takeIf { it.isNotEmpty() }?.let { add("--tls-ciphers"); add(it) }
+            config.tls13Ciphers.trim().takeIf { it.isNotEmpty() }?.let { add("--tls13-ciphers"); add(it) }
+            config.tlsGroups.trim().takeIf { it.isNotEmpty() }?.let { add("--tls-groups"); add(it) }
+            config.tlsKeyShares.trim().takeIf { it.isNotEmpty() }?.let { add("--tls-key-shares"); add(it) }
+            config.tlsSigalgs.trim().takeIf { it.isNotEmpty() }?.let { add("--tls-sigalgs"); add(it) }
+            config.tlsCertCompression.trim().takeIf { it.isNotEmpty() }?.let { add("--tls-cert-compression"); add(it) }
+            config.tlsAlps.trim().takeIf { it.isNotEmpty() }?.let { add("--tls-alps"); add(it.lowercase()) }
+            config.tlsTrustAnchors.trim().takeIf { it.isNotEmpty() }?.let { add("--tls-trust-anchors"); add(it) }
+            config.tlsServerPadding.trim().takeIf { it.isNotEmpty() }?.let { add("--tls-server-padding"); add(it) }
+            if (config.disableGrease) add("--disable-grease")
+            if (config.echGrease) add("--enable-ech-grease")
+            if (config.disableOcsp) add("--disable-ocsp-stapling")
+            if (config.disableSct) add("--disable-sct")
+            if (config.disableSessionTicket) add("--disable-session-ticket")
+            if (config.disableExtensionPermutation) add("--disable-extension-permutation")
 
             if (protocol.overMasque) {
                 val defaultMasqueSni = if (overHttp2) DEFAULT_H2_MASQUE_SNI else DEFAULT_MASQUE_SNI
@@ -111,7 +154,7 @@ object AetherCore {
                 }
             }
             if (protocol.overMasque && config.ech) {
-                add("--ech"); add("auto")
+                add("--ech"); add(config.echKey.trim().ifEmpty { "auto" })
                 add("--ech-dns"); add(config.echDns.trim().ifEmpty { DEFAULT_ECH_DNS })
                 add("--ech-domain"); add(config.echDomain.trim().ifEmpty { DEFAULT_ECH_DOMAIN })
             }
@@ -193,7 +236,13 @@ object AetherCore {
             }
             config.psiphonTactics.argument?.let { add("--psiphon-tactics"); add(it) }
         }
-        add("--log-level"); add("info")
+        config.torBridgeFile.trim().takeIf { it.isNotEmpty() && torMode != TorMode.OFF }?.let { add("--tor-bridge-file"); add(it) }
+        config.torPt.trim().takeIf { it.isNotEmpty() && torMode != TorMode.OFF }?.let { add("--tor-pt"); add(it) }
+        config.torRelayPorts.trim().takeIf { it.isNotEmpty() && torMode != TorMode.OFF }?.let { add("--tor-relay-ports"); add(it.lowercase()) }
+        config.torRelayCount.trim().takeIf { it.isNotEmpty() && torMode != TorMode.OFF }?.let { add("--tor-relays"); add(it) }
+        config.psiphonConfig.trim().takeIf { it.isNotEmpty() && psiphonMode != PsiphonMode.OFF }?.let { add("--psiphon-config"); add(it) }
+        config.psiphonServerEntries.trim().takeIf { it.isNotEmpty() && psiphonMode != PsiphonMode.OFF }?.let { add("--psiphon-server-entries"); add(it) }
+        add("--log-level"); add(config.logLevel.trim().lowercase().ifEmpty { "info" })
     }
 
     /** Whether every gateway the selected protocol needs to discover has been pinned. */
@@ -252,6 +301,16 @@ object AetherCore {
         val workDir = workDir(context)
         val keys = (keysDir ?: workDir).apply { mkdirs() }
         val commandArguments = arguments.toMutableList()
+        // File-based options accept pasted content in the app; write it to a private file for the core.
+        listOf("--tor-bridge-file" to "tor-bridges.txt", "--psiphon-config" to "psiphon-config.json", "--psiphon-server-entries" to "psiphon-entries.txt", "--routes" to "routes.txt").forEach { (flag, name) ->
+            val i = commandArguments.indexOf(flag)
+            if (i >= 0 && i + 1 < commandArguments.size) {
+                val v = commandArguments[i + 1]
+                if (v.contains('\n') || v.trimStart().startsWith("{") || v.trimStart().startsWith("[")) {
+                    val f = File(workDir, name); f.writeText(v); commandArguments[i + 1] = f.absolutePath
+                }
+            }
+        }
         val upstreamIndex = commandArguments.indexOf("--upstream")
         val upstreamProxy = if (upstreamIndex >= 0 && upstreamIndex + 1 < commandArguments.size) {
             commandArguments.removeAt(upstreamIndex + 1).also { commandArguments.removeAt(upstreamIndex) }

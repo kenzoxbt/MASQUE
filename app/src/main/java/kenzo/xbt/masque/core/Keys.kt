@@ -42,6 +42,16 @@ data class KeysSettings(
     val echDns: String = "",
     val echDomain: String = "",
     val fingerprint: Fingerprint = Fingerprint.CHROME,
+    val registerVia: String = "",
+    val team: String = "",
+    val accessId: String = "",
+    val accessSecret: String = "",
+    val accessEmail: String = "",
+    val accessToken: String = "",
+    val gateway: Boolean = false,
+    val echKey: String = "",
+    val tlsVerify: Boolean = false,
+    val insecure: Boolean = false,
 )
 
 data class Identity(val deviceId: String, val ipv4: String, val ipv6: String)
@@ -82,10 +92,22 @@ object Keys {
             ValueRange.parse(settings.fragmentDelay, ValueRange.FRAGMENT_DELAY)?.let { add("--fragment-delay"); add(it.toString()) }
         }
         if (settings.ech) {
-            add("--ech"); add("auto")
+            add("--ech"); add(settings.echKey.trim().ifEmpty { "auto" })
             add("--ech-dns"); add(settings.echDns.trim().ifEmpty { AetherCore.DEFAULT_ECH_DNS })
             add("--ech-domain"); add(settings.echDomain.trim().ifEmpty { AetherCore.DEFAULT_ECH_DOMAIN })
         }
+        when (settings.registerVia.trim().lowercase()) {
+            "tor" -> add("--tor-reverse")
+            "psiphon" -> add("--psiphon-reverse")
+        }
+        settings.team.trim().takeIf { it.isNotEmpty() }?.let { add("--team"); add(it) }
+        settings.accessId.trim().takeIf { it.isNotEmpty() }?.let { add("--access-id"); add(it) }
+        settings.accessSecret.trim().takeIf { it.isNotEmpty() }?.let { add("--access-secret"); add(it) }
+        settings.accessEmail.trim().takeIf { it.isNotEmpty() }?.let { add("--access-email"); add(it) }
+        settings.accessToken.trim().takeIf { it.isNotEmpty() }?.let { add("--access-token"); add(it) }
+        if (settings.gateway) add("--gateway")
+        if (settings.tlsVerify) add("--tls-verify")
+        if (settings.insecure) add("--insecure")
         addAll(settings.fingerprint.arguments)
         // The word that the keys are saved is written at the info level.
         add("--log-level"); add("info")

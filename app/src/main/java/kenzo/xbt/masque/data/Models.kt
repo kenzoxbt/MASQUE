@@ -177,6 +177,58 @@ data class ServerConfig(
     val routeBlock: String = "",
     /** Destinations sent directly outside the tunnel, comma-separated. */
     val routeDirect: String = "",
+    val team: String = "",
+    val accessId: String = "",
+    val accessSecret: String = "",
+    val accessEmail: String = "",
+    val accessToken: String = "",
+    val httpProxy: String = "",
+    val torHttp: String = "",
+    val psiphonHttp: String = "",
+    val echKey: String = "",
+    val tlsCiphers: String = "",
+    val tls13Ciphers: String = "",
+    val tlsGroups: String = "",
+    val tlsKeyShares: String = "",
+    val tlsSigalgs: String = "",
+    val tlsCertCompression: String = "",
+    val tlsAlps: String = "",
+    val tlsTrustAnchors: String = "",
+    val tlsServerPadding: String = "",
+    val validateSecs: String = "",
+    val startupSecs: String = "",
+    val reconnectSecs: String = "",
+    val exitLocSecs: String = "",
+    val wgKeepalive: String = "",
+    val h2Peer: String = "",
+    val torBridgeFile: String = "",
+    val torPt: String = "",
+    val torRelayPorts: String = "",
+    val torRelayCount: String = "",
+    val psiphonConfig: String = "",
+    val psiphonServerEntries: String = "",
+    val apiAddress: String = "",
+    val apiSni: String = "",
+    val apiHost: String = "",
+    val mark: String = "",
+    val perf: String = "",
+    val logLevel: String = "",
+    val statsSecs: String = "",
+    val routesFile: String = "",
+    val gateway: Boolean = false,
+    val lanSocks: Boolean = false,
+    val tlsVerify: Boolean = false,
+    val insecure: Boolean = false,
+    val disableGrease: Boolean = false,
+    val echGrease: Boolean = false,
+    val disableOcsp: Boolean = false,
+    val disableSct: Boolean = false,
+    val disableSessionTicket: Boolean = false,
+    val disableExtensionPermutation: Boolean = false,
+    val noDataCheck: Boolean = false,
+    val noProfileRetry: Boolean = false,
+    val noQuicV2: Boolean = false,
+    val stats: Boolean = false,
 ) {
     /** The rule the core is given for the countries of the exit, or null for none. */
     val exitRule: String?
@@ -255,6 +307,58 @@ data class ServerConfig(
         .put("xrayTcpUserTimeout", xrayTcpUserTimeout)
         .put("routeBlock", routeBlock)
         .put("routeDirect", routeDirect)
+        .put("team", team)
+        .put("accessId", accessId)
+        .put("accessSecret", accessSecret)
+        .put("accessEmail", accessEmail)
+        .put("accessToken", accessToken)
+        .put("httpProxy", httpProxy)
+        .put("torHttp", torHttp)
+        .put("psiphonHttp", psiphonHttp)
+        .put("echKey", echKey)
+        .put("tlsCiphers", tlsCiphers)
+        .put("tls13Ciphers", tls13Ciphers)
+        .put("tlsGroups", tlsGroups)
+        .put("tlsKeyShares", tlsKeyShares)
+        .put("tlsSigalgs", tlsSigalgs)
+        .put("tlsCertCompression", tlsCertCompression)
+        .put("tlsAlps", tlsAlps)
+        .put("tlsTrustAnchors", tlsTrustAnchors)
+        .put("tlsServerPadding", tlsServerPadding)
+        .put("validateSecs", validateSecs)
+        .put("startupSecs", startupSecs)
+        .put("reconnectSecs", reconnectSecs)
+        .put("exitLocSecs", exitLocSecs)
+        .put("wgKeepalive", wgKeepalive)
+        .put("h2Peer", h2Peer)
+        .put("torBridgeFile", torBridgeFile)
+        .put("torPt", torPt)
+        .put("torRelayPorts", torRelayPorts)
+        .put("torRelayCount", torRelayCount)
+        .put("psiphonConfig", psiphonConfig)
+        .put("psiphonServerEntries", psiphonServerEntries)
+        .put("apiAddress", apiAddress)
+        .put("apiSni", apiSni)
+        .put("apiHost", apiHost)
+        .put("mark", mark)
+        .put("perf", perf)
+        .put("logLevel", logLevel)
+        .put("statsSecs", statsSecs)
+        .put("routesFile", routesFile)
+        .put("gateway", gateway)
+        .put("lanSocks", lanSocks)
+        .put("tlsVerify", tlsVerify)
+        .put("insecure", insecure)
+        .put("disableGrease", disableGrease)
+        .put("echGrease", echGrease)
+        .put("disableOcsp", disableOcsp)
+        .put("disableSct", disableSct)
+        .put("disableSessionTicket", disableSessionTicket)
+        .put("disableExtensionPermutation", disableExtensionPermutation)
+        .put("noDataCheck", noDataCheck)
+        .put("noProfileRetry", noProfileRetry)
+        .put("noQuicV2", noQuicV2)
+        .put("stats", stats)
 
     companion object {
         const val FOREIGN_RULE = "!IR"
@@ -306,6 +410,58 @@ data class ServerConfig(
             xrayTcpUserTimeout = json.optString("xrayTcpUserTimeout"),
             routeBlock = json.optString("routeBlock"),
             routeDirect = json.optString("routeDirect"),
+            team = json.optString("team"),
+            accessId = json.optString("accessId"),
+            accessSecret = json.optString("accessSecret"),
+            accessEmail = json.optString("accessEmail"),
+            accessToken = json.optString("accessToken"),
+            httpProxy = json.optString("httpProxy"),
+            torHttp = json.optString("torHttp"),
+            psiphonHttp = json.optString("psiphonHttp"),
+            echKey = json.optString("echKey"),
+            tlsCiphers = json.optString("tlsCiphers"),
+            tls13Ciphers = json.optString("tls13Ciphers"),
+            tlsGroups = json.optString("tlsGroups"),
+            tlsKeyShares = json.optString("tlsKeyShares"),
+            tlsSigalgs = json.optString("tlsSigalgs"),
+            tlsCertCompression = json.optString("tlsCertCompression"),
+            tlsAlps = json.optString("tlsAlps"),
+            tlsTrustAnchors = json.optString("tlsTrustAnchors"),
+            tlsServerPadding = json.optString("tlsServerPadding"),
+            validateSecs = json.optString("validateSecs"),
+            startupSecs = json.optString("startupSecs"),
+            reconnectSecs = json.optString("reconnectSecs"),
+            exitLocSecs = json.optString("exitLocSecs"),
+            wgKeepalive = json.optString("wgKeepalive"),
+            h2Peer = json.optString("h2Peer"),
+            torBridgeFile = json.optString("torBridgeFile"),
+            torPt = json.optString("torPt"),
+            torRelayPorts = json.optString("torRelayPorts"),
+            torRelayCount = json.optString("torRelayCount"),
+            psiphonConfig = json.optString("psiphonConfig"),
+            psiphonServerEntries = json.optString("psiphonServerEntries"),
+            apiAddress = json.optString("apiAddress"),
+            apiSni = json.optString("apiSni"),
+            apiHost = json.optString("apiHost"),
+            mark = json.optString("mark"),
+            perf = json.optString("perf"),
+            logLevel = json.optString("logLevel"),
+            statsSecs = json.optString("statsSecs"),
+            routesFile = json.optString("routesFile"),
+            gateway = json.optBoolean("gateway", false),
+            lanSocks = json.optBoolean("lanSocks", false),
+            tlsVerify = json.optBoolean("tlsVerify", false),
+            insecure = json.optBoolean("insecure", false),
+            disableGrease = json.optBoolean("disableGrease", false),
+            echGrease = json.optBoolean("echGrease", false),
+            disableOcsp = json.optBoolean("disableOcsp", false),
+            disableSct = json.optBoolean("disableSct", false),
+            disableSessionTicket = json.optBoolean("disableSessionTicket", false),
+            disableExtensionPermutation = json.optBoolean("disableExtensionPermutation", false),
+            noDataCheck = json.optBoolean("noDataCheck", false),
+            noProfileRetry = json.optBoolean("noProfileRetry", false),
+            noQuicV2 = json.optBoolean("noQuicV2", false),
+            stats = json.optBoolean("stats", false),
         )
 
         private inline fun <reified E : Enum<E>> enumOrDefault(name: String, default: E): E =
