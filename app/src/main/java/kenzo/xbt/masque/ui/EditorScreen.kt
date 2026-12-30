@@ -92,7 +92,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
     var psiphonCdnSni by rememberSaveable { mutableStateOf(existing?.psiphonCdnSni.orEmpty()) }
     var psiphonCdnSets by rememberSaveable { mutableStateOf(existing?.psiphonCdnSets.orEmpty()) }
     var psiphonRegion by rememberSaveable { mutableStateOf(existing?.psiphonRegion.orEmpty()) }
-    var opener by rememberSaveable { mutableStateOf(existing?.opener ?: Opener.STUN) }
+    var opener by rememberSaveable { mutableStateOf(existing?.opener ?: Opener.AUTO) }
     var handshakeVia by rememberSaveable { mutableStateOf(existing?.handshakeVia.orEmpty()) }
     var nat64 by rememberSaveable { mutableStateOf(existing?.nat64.orEmpty()) }
     var xrayFinalMaskJson by rememberSaveable { mutableStateOf(existing?.xrayFinalMaskJson.orEmpty()) }
