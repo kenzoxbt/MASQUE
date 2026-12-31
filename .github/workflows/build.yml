@@ -514,7 +514,6 @@ jobs:
           - Source: https://github.com/kenzoxbt/MASQUE
           - Telegram: https://t.me/ReleasebyKENZO
 
-          Release by ❰❰❰ KΞNZO ❱❱❱
           EOF
           gh release create "$tag" --target "$GITHUB_SHA" --title "MASQUE $VERSION" --notes-file release-notes.md
           gh release upload "$tag" "$APK_DIR"/MASQUE_*.apk
