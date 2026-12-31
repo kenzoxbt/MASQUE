@@ -153,6 +153,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
     var noQuicV2 by rememberSaveable { mutableStateOf(existing?.noQuicV2 ?: false) }
     var stats by rememberSaveable { mutableStateOf(existing?.stats ?: false) }
 
+    var showAdvanced by rememberSaveable { mutableStateOf(false) }
     var problem by remember { mutableStateOf<String?>(null) }
     var scanJob by remember { mutableStateOf<Job?>(null) }
     var scanning by remember { mutableStateOf(false) }
@@ -329,7 +330,19 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
             }
 
             Section(stringResource(R.string.section_profile)) {
-                SettingField(stringResource(R.string.remarks), remark, { remark = it.take(40) })
+                Hint(stringResource(R.string.simple_config_hint), Palette.Green)
+                SettingField(stringResource(R.string.remarks), remark, { remark = it.take(40) }, placeholder = stringResource(R.string.simple_config_name_placeholder))
+                Hint(stringResource(R.string.simple_config_defaults))
+                PillButton(
+                    text = stringResource(if (showAdvanced) R.string.hide_advanced_options else R.string.show_advanced_options),
+                    onClick = { showAdvanced = !showAdvanced },
+                    color = Palette.Blue,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+
+            if (showAdvanced) {
+            Section(stringResource(R.string.section_advanced_options)) {
                 ChoiceField(stringResource(R.string.engine), Engine.entries, engine, { it.label }) {
                     engine = it
                     if (it == Engine.XRAY) protocol = Protocol.MASQUE
@@ -545,6 +558,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 }
             }
 
+            }
             problem?.let { Hint(it, Palette.Coral) }
         }
         Spacer(Modifier.height(12.dp))
