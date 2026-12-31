@@ -340,7 +340,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
             }
 
             Section(stringResource(R.string.section_profile)) {
-                if (engine == Engine.AETHER) Hint(stringResource(R.string.simple_config_hint), Palette.Green)
+                Hint(stringResource(R.string.simple_config_hint), Palette.Green)
                 SettingField(stringResource(R.string.remarks), remark, { remark = it.take(40) }, placeholder = stringResource(R.string.simple_config_name_placeholder))
                 Hint(stringResource(if (engine == Engine.XRAY) R.string.xray_config_defaults else R.string.simple_config_defaults))
             }
