@@ -65,12 +65,19 @@ fun SplitTunnelingScreen() {
     }
     var search by rememberSaveable { mutableStateOf("") }
 
-    val visibleApps = remember(apps, search) {
+    val visibleApps = remember(apps, search, excluded) {
         val query = search.trim().lowercase(Locale.ROOT)
-        apps.orEmpty().filter {
-            query.isEmpty() || it.label.lowercase(Locale.ROOT).contains(query) ||
-                it.packageName.lowercase(Locale.ROOT).contains(query)
-        }
+        apps.orEmpty()
+            .filter {
+                query.isEmpty() || it.label.lowercase(Locale.ROOT).contains(query) ||
+                    it.packageName.lowercase(Locale.ROOT).contains(query)
+            }
+            // Checked apps first, then unchecked; each group alphabetical.
+            .sortedWith(
+                compareByDescending<InstalledApp> { it.packageName in excluded }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.label }
+                    .thenBy(String.CASE_INSENSITIVE_ORDER) { it.packageName },
+            )
     }
 
     Column(
