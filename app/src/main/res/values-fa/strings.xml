@@ -130,7 +130,7 @@
     <string name="warp_key_warning">کلید WARP لازم برای این پروتکل ثبت نشده است: %1$s. پیش از استفاده از این کانفیگ، از منو &gt; کلیدهای WARP &gt; ثبت کلیدها هویت لازم را بسازید. بدون آن این کانفیگ نمی‌تواند مطمئن وصل شود. ذخیره کانفیگ کلید نمی‌سازد. ثبت خودکار هم اگر API مربوط به WARP در دسترس نباشد ممکن است ناموفق شود.</string>
     <string name="simple_config_hint">آماده استفاده است: فقط «ذخیره» را بزنید. همه‌چیز خودکار تنظیم شده است.</string>
     <string name="simple_config_name_placeholder">نام دلخواه، مثلاً خانه</string>
-    <string name="simple_config_defaults">پیش‌فرض: MASQUE HTTP/3، اسکن خودکار، مبهم‌سازی و Opener خودکار.</string>
+    <string name="simple_config_defaults">پیش‌فرض: MASQUE HTTP/3، اسکن خودکار، مبهم‌سازی خودکار و Opener روی STUN.</string>
     <string name="show_advanced_options">گزینه‌های پیشرفته</string>
     <string name="hide_advanced_options">پنهان‌کردن گزینه‌های پیشرفته</string>
     <string name="section_advanced_options">اتصال</string>

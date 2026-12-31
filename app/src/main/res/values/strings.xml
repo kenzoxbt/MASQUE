@@ -130,7 +130,7 @@
     <string name="warp_key_warning">No required WARP key is registered for this protocol: %1$s. Before using this config, open Menu &gt; WARP Keys &gt; Register keys and create the required identity. Without it, this config cannot connect reliably. Saving the config does not create a key. Automatic registration may also fail if the WARP API is unreachable.</string>
     <string name="simple_config_hint">Ready to use: just tap Save. Everything is set automatically.</string>
     <string name="simple_config_name_placeholder">Optional name, e.g. Home</string>
-    <string name="simple_config_defaults">Default: MASQUE HTTP/3, automatic scan, automatic obfuscation and opener.</string>
+    <string name="simple_config_defaults">Default: MASQUE HTTP/3, automatic scan, automatic obfuscation, STUN opener.</string>
     <string name="show_advanced_options">Advanced options</string>
     <string name="hide_advanced_options">Hide advanced options</string>
     <string name="section_advanced_options">CONNECTION</string>
