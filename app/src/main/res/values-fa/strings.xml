@@ -134,4 +134,5 @@
     <string name="show_advanced_options">گزینه‌های پیشرفته</string>
     <string name="hide_advanced_options">پنهان‌کردن گزینه‌های پیشرفته</string>
     <string name="section_advanced_options">اتصال</string>
+    <string name="xray_config_defaults">پیش‌فرض: Xray Core، MASQUE HTTP/3 و کلید WARP به‌صورت خودکار ساخته و ثبت می‌شود.</string>
 </resources>

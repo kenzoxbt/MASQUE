@@ -134,4 +134,5 @@
     <string name="show_advanced_options">Advanced options</string>
     <string name="hide_advanced_options">Hide advanced options</string>
     <string name="section_advanced_options">CONNECTION</string>
+    <string name="xray_config_defaults">Default: Xray Core, MASQUE HTTP/3, WARP key generated and registered automatically.</string>
 </resources>

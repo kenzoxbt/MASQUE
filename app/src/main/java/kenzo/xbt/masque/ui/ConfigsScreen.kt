@@ -174,7 +174,10 @@ private fun ConfigRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                     Spacer(Modifier.height(6.dp))
-                    ProtocolTag(config.protocol.tag)
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        ProtocolTag(config.engine.label)
+                        ProtocolTag(config.protocol.tag)
+                    }
                 }
                 Text("↕", color = Palette.TextMuted, fontSize = 20.sp)
             }

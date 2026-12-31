@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.res.stringResource
 import kenzo.xbt.masque.core.Scanner
+import kenzo.xbt.masque.core.XrayWarpRegistrar
 import kenzo.xbt.masque.core.Keys
 import kenzo.xbt.masque.data.ConfigCheck
 import kenzo.xbt.masque.data.ConfigRepository
@@ -160,6 +161,14 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
     var scanNote by remember { mutableStateOf("") }
     var missingKeys by remember { mutableStateOf<List<String>?>(null) }
 
+    LaunchedEffect(engine) {
+        if (engine == Engine.XRAY) {
+            protocol = Protocol.MASQUE
+            if (xrayMasqueUri.isBlank()) xrayMasqueUri = XrayWarpRegistrar.DEFAULT_URI
+            if (xrayDialMode.isBlank()) xrayDialMode = "native"
+            if (xrayTcpUserTimeout.isBlank()) xrayTcpUserTimeout = "30000"
+        }
+    }
     LaunchedEffect(protocol, engine, torMode, psiphonMode) {
         missingKeys = if (engine == Engine.AETHER && torMode != TorMode.ONLY && psiphonMode != PsiphonMode.ONLY) {
             Keys.missingFiles(context, protocol)
@@ -269,6 +278,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
         stats = stats,
     )
 
+    var registering by rememberSaveable { mutableStateOf(false) }
     val pleaseWaitText = stringResource(R.string.please_wait)
 
     fun startScan() {
@@ -330,9 +340,9 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
             }
 
             Section(stringResource(R.string.section_profile)) {
-                Hint(stringResource(R.string.simple_config_hint), Palette.Green)
+                if (engine == Engine.AETHER) Hint(stringResource(R.string.simple_config_hint), Palette.Green)
                 SettingField(stringResource(R.string.remarks), remark, { remark = it.take(40) }, placeholder = stringResource(R.string.simple_config_name_placeholder))
-                Hint(stringResource(R.string.simple_config_defaults))
+                Hint(stringResource(if (engine == Engine.XRAY) R.string.xray_config_defaults else R.string.simple_config_defaults))
             }
 
             Section(stringResource(R.string.section_advanced_options)) {
@@ -376,7 +386,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                             scanNote = ""
                         },
                         color = Palette.TextPrimary,
-                        enabled = !scanning,
+                        enabled = !scanning && !registering,
                     )
                 }
                 if (scanning) {
@@ -567,19 +577,32 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
             filled = true,
             modifier = Modifier.fillMaxWidth(),
             padding = PaddingValues(vertical = 14.dp),
-            enabled = !scanning,
+            enabled = !scanning && !registering,
             onClick = {
-                val draft = build()
-                val found = ConfigCheck.problem(draft)
-                if (found != null) {
-                    problem = found
-                } else {
-                    val name = remark.trim().ifEmpty { "Config ${ConfigRepository.configs.value.size + 1}" }
-                    val saved = ConfigCheck.normalized(draft.copy(remark = name))
-                    ConfigRepository.save(saved)
-                    ConfigRepository.select(saved.id)
-                    TestController.forget(saved.id)
-                    onDone()
+                scope.launch {
+                    try {
+                        if (engine == Engine.XRAY && XrayWarpRegistrar.needsRegistration(xrayMasqueUri)) {
+                            registering = true
+                            problem = null
+                            xrayMasqueUri = XrayWarpRegistrar.register()
+                        }
+                        val draft = build()
+                        val found = ConfigCheck.problem(draft)
+                        if (found != null) {
+                            problem = found
+                        } else {
+                            val name = remark.trim().ifEmpty { "Config ${ConfigRepository.configs.value.size + 1}" }
+                            val saved = ConfigCheck.normalized(draft.copy(remark = name))
+                            ConfigRepository.save(saved)
+                            ConfigRepository.select(saved.id)
+                            TestController.forget(saved.id)
+                            onDone()
+                        }
+                    } catch (error: Exception) {
+                        problem = "WARP key registration failed: ${error.message ?: error.javaClass.simpleName}"
+                    } finally {
+                        registering = false
+                    }
                 }
             },
         )

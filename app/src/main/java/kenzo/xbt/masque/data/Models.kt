@@ -239,6 +239,7 @@ data class ServerConfig(
 
     /** One line that sums up the settings of the configuration. */
     fun summary(): String = if (engine == Engine.XRAY) "Xray Core · MASQUE" else buildList {
+        add("Aether · ${protocol.label}")
         if (protocol.overMasque) add(transport.label)
         add("${scanMode.label} scan")
         add("${obfuscation.label} obfuscation")
