@@ -17,6 +17,7 @@ import android.graphics.drawable.Icon
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.VpnService
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
@@ -48,6 +49,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -83,6 +85,10 @@ class MasqueVpnService : VpnService() {
             // default network. Treating that as an underlying-network change tears the
             // tunnel down immediately after Connected and creates a reconnect loop.
             if (capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true) return
+            // With a request callback every underlying network reports in; do not flap
+            // between Wi-Fi and cellular while the current one is still usable.
+            val current = networkState.value
+            if (current.network != null && current.network != network && current.validated) return
             updateNetwork(
                 network,
                 capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true,
@@ -98,7 +104,15 @@ class MasqueVpnService : VpnService() {
         }
 
         override fun onLost(network: Network) {
-            if (networkState.value.network == network) updateNetwork(null, false)
+            if (networkState.value.network != network) return
+            val manager = connectivityManager
+            val fallback = manager?.allNetworks?.firstOrNull { candidate ->
+                candidate != network && manager.getNetworkCapabilities(candidate)?.let { caps ->
+                    caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) != true &&
+                        caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                } == true
+            }
+            updateNetwork(fallback, fallback != null)
         }
 
         override fun onUnavailable() {
@@ -141,6 +155,10 @@ class MasqueVpnService : VpnService() {
         val configName = config?.remark?.trim().orEmpty().ifBlank { "VPN" }
         VpnState.setSessionConfig(config)
         val status = if (networkState.value.validated) "Connecting…" else "Waiting for internet…"
+        // Show the tap took effect immediately. Without this the home screen stayed on
+        // "Tap to connect" while the session waited for a network, so the power button
+        // looked dead and the next tap repeated Start instead of acting as Stop.
+        VpnState.update(Phase.CONNECTING, status)
         startForeground(NOTIFICATION_ID, notification(configName, status, withStop = true))
         session = scope.launch { runSession(config) }
     }
@@ -165,7 +183,14 @@ class MasqueVpnService : VpnService() {
         val validated = capabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
         networkState.value = NetworkSnapshot(active, validated, if (active != null) 1L else 0L)
         try {
-            manager.registerDefaultNetworkCallback(networkCallback)
+            // Track the underlying (non-VPN) internet networks, not only the default
+            // network: when another VPN is the default, the default callback never
+            // reports Wi-Fi/cellular and the session waited for internet forever.
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                .build()
+            manager.registerNetworkCallback(request, networkCallback)
             networkCallbackRegistered = true
         } catch (_: RuntimeException) {
             // The foreground service and retry loop remain available without callback delivery.
@@ -197,8 +222,12 @@ class MasqueVpnService : VpnService() {
     }
 
     private fun endByRequest() {
+        // Reflect Stop immediately; a wedged core must not keep the button looking dead.
+        VpnState.update(Phase.IDLE, "")
+        val current = session
+        session = null
         scope.launch {
-            session?.cancelAndJoin()
+            if (current != null) withTimeoutOrNull(3_000) { current.cancelAndJoin() }
             finishSession(Phase.IDLE, "")
         }
     }

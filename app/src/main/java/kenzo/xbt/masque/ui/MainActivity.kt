@@ -53,6 +53,7 @@ import kenzo.xbt.masque.R
 import kenzo.xbt.masque.core.AppUpdate
 import kenzo.xbt.masque.core.UpdateChecker
 import kenzo.xbt.masque.core.UpdateInstaller
+import kenzo.xbt.masque.core.Phase
 import kenzo.xbt.masque.core.VpnState
 import kenzo.xbt.masque.core.isRunning
 import kenzo.xbt.masque.service.MasqueVpnService
@@ -91,8 +92,13 @@ private fun MasqueApp() {
         if (result.resultCode == Activity.RESULT_OK) MasqueVpnService.start(context)
     }
     val launchVpn: () -> Unit = {
-        val intent = VpnService.prepare(context)
-        if (intent == null) MasqueVpnService.start(context) else vpnPermission.launch(intent)
+        try {
+            val intent = VpnService.prepare(context)
+            if (intent == null) MasqueVpnService.start(context) else vpnPermission.launch(intent)
+        } catch (e: Exception) {
+            // Never fail silently: a dead-looking power button is worse than an error.
+            VpnState.update(Phase.ERROR, e.message ?: "Could not start the VPN service")
+        }
     }
     val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
         // The connection works without the notification, so it goes on whatever the answer was.
@@ -100,6 +106,7 @@ private fun MasqueApp() {
     }
     val toggle: () -> Unit = {
         if (phase.isRunning) {
+            VpnState.update(Phase.IDLE, "")
             MasqueVpnService.stop(context)
         } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
