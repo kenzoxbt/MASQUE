@@ -333,15 +333,8 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 Hint(stringResource(R.string.simple_config_hint), Palette.Green)
                 SettingField(stringResource(R.string.remarks), remark, { remark = it.take(40) }, placeholder = stringResource(R.string.simple_config_name_placeholder))
                 Hint(stringResource(R.string.simple_config_defaults))
-                PillButton(
-                    text = stringResource(if (showAdvanced) R.string.hide_advanced_options else R.string.show_advanced_options),
-                    onClick = { showAdvanced = !showAdvanced },
-                    color = Palette.Blue,
-                    modifier = Modifier.fillMaxWidth(),
-                )
             }
 
-            if (showAdvanced) {
             Section(stringResource(R.string.section_advanced_options)) {
                 ChoiceField(stringResource(R.string.engine), Engine.entries, engine, { it.label }) {
                     engine = it
@@ -438,6 +431,13 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 if (protocol.overMasque && transport == Transport.HTTP2) Hint(stringResource(R.string.obfuscation_h2_hint))
             }
 
+            PillButton(
+                text = stringResource(if (showAdvanced) R.string.hide_advanced_options else R.string.show_advanced_options),
+                onClick = { showAdvanced = !showAdvanced },
+                color = Palette.Blue,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            if (showAdvanced) {
             Section(stringResource(R.string.section_network_exit)) {
                 SettingField("DNS", dns, { dns = it }, placeholder = "1.1.1.1, 8.8.8.8")
                 ToggleRow(
@@ -548,6 +548,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 ToggleRow("No QUIC v2 opener", "", noQuicV2) { noQuicV2 = it }
                 ToggleRow("Log traffic stats", "", stats) { stats = it }
             }
+            }
             } else {
                 Section(stringResource(R.string.section_xray_masque)) {
                     SettingField(stringResource(R.string.masque_uri), xrayMasqueUri, { xrayMasqueUri = it }, placeholder = "masque://PRIVATE_KEY@server.example:443?publickey=PUBLIC_KEY&alpn=h3")
@@ -558,7 +559,6 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 }
             }
 
-            }
             problem?.let { Hint(it, Palette.Coral) }
         }
         Spacer(Modifier.height(12.dp))

@@ -133,5 +133,5 @@
     <string name="simple_config_defaults">Default: MASQUE HTTP/3, automatic scan, automatic obfuscation and opener.</string>
     <string name="show_advanced_options">Advanced options</string>
     <string name="hide_advanced_options">Hide advanced options</string>
-    <string name="section_advanced_options">ADVANCED OPTIONS</string>
+    <string name="section_advanced_options">CONNECTION</string>
 </resources>
