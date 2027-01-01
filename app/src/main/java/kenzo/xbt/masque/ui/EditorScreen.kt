@@ -165,7 +165,8 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
         if (engine == Engine.XRAY) {
             protocol = Protocol.MASQUE
             if (xrayMasqueUri.isBlank()) xrayMasqueUri = XrayWarpRegistrar.DEFAULT_URI
-            if (xrayDialMode.isBlank()) xrayDialMode = "native"
+            // "native" was an old placeholder, not a dialMode the Xray fork accepts.
+            if (xrayDialMode.trim().equals("native", ignoreCase = true)) xrayDialMode = ""
             if (xrayTcpUserTimeout.isBlank()) xrayTcpUserTimeout = "30000"
         }
     }
@@ -563,7 +564,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 Section(stringResource(R.string.section_xray_masque)) {
                     SettingField(stringResource(R.string.masque_uri), xrayMasqueUri, { xrayMasqueUri = it }, placeholder = "masque://PRIVATE_KEY@server.example:443?publickey=PUBLIC_KEY&alpn=h3")
                     MultilineSettingField(stringResource(R.string.finalmask_json), xrayFinalMaskJson, { xrayFinalMaskJson = it }, placeholder = """{"tcp":[{"type":"proxy-protocol","settings":{"version":2}}],"udp":[]}""")
-                    SettingField(stringResource(R.string.dial_mode), xrayDialMode, { xrayDialMode = it }, placeholder = "native")
+                    SettingField(stringResource(R.string.dial_mode), xrayDialMode, { xrayDialMode = it }, placeholder = "Empty = default")
                     SettingField(stringResource(R.string.tcp_user_timeout), xrayTcpUserTimeout, { xrayTcpUserTimeout = it.filter(Char::isDigit).take(10) }, placeholder = "30000")
                     Hint(stringResource(R.string.finalmask_hint))
                 }

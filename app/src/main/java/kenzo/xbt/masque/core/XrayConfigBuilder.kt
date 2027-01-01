@@ -39,8 +39,8 @@ object XrayConfigBuilder {
     ): String? = try {
         parseMasqueUri(uriText)
         parseFinalMask(finalMaskJson)
-        require(dialMode.length <= 64 && dialMode.none { it.isWhitespace() || it.isISOControl() }) {
-            "Xray dialMode must be a single option value of at most 64 characters."
+        require(isValidDialMode(dialMode)) {
+            "Xray dialMode must be empty, or oob/ttl/Decoy222 options such as oob.0;ttl.1,10."
         }
         if (tcpUserTimeout.isNotBlank()) {
             require(tcpUserTimeout.trim().toIntOrNull()?.let { it in 1..Int.MAX_VALUE } == true) {
@@ -188,7 +188,11 @@ object XrayConfigBuilder {
             .put("masqueSettings", masqueSettings)
         finalMask?.let { streamSettings.put("finalmask", it) }
         val sockopt = JSONObject()
-        config.xrayDialMode.trim().takeIf { it.isNotEmpty() }?.let { sockopt.put("dialMode", it) }
+        // Older builds saved the placeholder word "native" as the default dialMode. The pinned
+        // Xray fork has no such option and refuses every dial with it ("unsupported dialMode"),
+        // so the core started and showed Connected while carrying no traffic at all.
+        normalizeDialMode(config.xrayDialMode).takeIf { it.isNotEmpty() }
+            ?.let { sockopt.put("dialMode", it) }
         if (endpoint.alpn == "h2") tcpUserTimeout?.let { sockopt.put("tcpUserTimeout", it) }
         if (sockopt.length() > 0) streamSettings.put("sockopt", sockopt)
 
@@ -206,7 +210,7 @@ object XrayConfigBuilder {
             JSONObject()
                 .put("tag", inboundTag)
                 .put("protocol", "tun")
-                .put("settings", JSONObject().put("name", "xray0").put("MTU", 1500))
+                .put("settings", JSONObject().put("name", "xray0").put("mtu", 1280))
                 .put("sniffing", JSONObject()
                     .put("enabled", true)
                     .put("destOverride", JSONArray().put("http").put("tls").put("quic")))
@@ -224,6 +228,7 @@ object XrayConfigBuilder {
 
         val outbounds = JSONArray()
             .put(outbound)
+            .put(JSONObject().put("tag", "dns").put("protocol", "dns"))
             .put(JSONObject().put("tag", "direct").put("protocol", "freedom"))
             .put(JSONObject().put("tag", "block").put("protocol", "blackhole"))
         endpoint.echOutbound?.let { outbounds.put(it) }
@@ -235,11 +240,57 @@ object XrayConfigBuilder {
             .put("outbounds", outbounds)
             .put("routing", JSONObject()
                 .put("domainStrategy", "AsIs")
-                .put("rules", JSONArray().put(JSONObject()
-                    .put("type", "field")
-                    .put("inboundTag", JSONArray().put(inboundTag))
-                    .put("outboundTag", "proxy"))))
+                .put("rules", routingRules(inboundTag, socksPort == null)))
         return root.toString()
+    }
+
+    /** Port 53 from the TUN goes to Xray's DNS outbound, which resolves through the proxy. */
+    private fun routingRules(inboundTag: String, tunInbound: Boolean): JSONArray {
+        val rules = JSONArray()
+        if (tunInbound) {
+            rules.put(JSONObject()
+                .put("type", "field")
+                .put("inboundTag", JSONArray().put(inboundTag))
+                .put("port", 53)
+                .put("outboundTag", "dns"))
+        }
+        rules.put(JSONObject()
+            .put("type", "field")
+            .put("inboundTag", JSONArray().put(inboundTag))
+            .put("outboundTag", "proxy"))
+        return rules
+    }
+
+    /** The dialMode the core is given; the legacy placeholder "native" means no dialMode. */
+    fun normalizeDialMode(dialMode: String): String =
+        dialMode.trim().takeUnless { it.equals("native", ignoreCase = true) }.orEmpty()
+
+    /**
+     * Whether [dialMode] is a value the pinned Xray fork accepts: empty (or the legacy
+     * "native" placeholder), or ";"-separated oob/ttl step lists and Decoy222 options.
+     * Anything else is only refused at dial time, after the core has already started.
+     */
+    fun isValidDialMode(dialMode: String): Boolean {
+        val value = normalizeDialMode(dialMode)
+        if (value.isEmpty()) return true
+        if (value.length > 256 || value.any { it.isWhitespace() || it.isISOControl() }) return false
+        val seen = mutableSetOf<String>()
+        for (entry in value.split(';')) {
+            if (entry.startsWith("Decoy222.")) {
+                if (!seen.add("Decoy222") || entry.length <= "Decoy222.".length) return false
+                continue
+            }
+            val match = Regex("(oob|ttl)([46])?\\.(.+)").matchEntire(entry) ?: return false
+            val (name, family, list) = match.destructured
+            if (!seen.add(name + family)) return false
+            val minimum = if (name == "ttl") 1 else 0
+            val stepsOk = list.split(',').all { step ->
+                step == "_" || step.toIntOrNull()?.let { it in minimum..255 } == true
+            }
+            if (!stepsOk) return false
+        }
+        if ("Decoy222" in seen && seen.size > 1) return false
+        return true
     }
 
     private fun parseFinalMask(text: String): JSONObject? {

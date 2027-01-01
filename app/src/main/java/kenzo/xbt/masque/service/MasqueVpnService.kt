@@ -23,12 +23,16 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import kenzo.xbt.masque.core.AetherCore
 import kenzo.xbt.masque.core.Phase
+import kenzo.xbt.masque.core.Socks5
 import kenzo.xbt.masque.core.TProxyService
 import kenzo.xbt.masque.core.VpnState
 import kenzo.xbt.masque.data.AppBypassRepository
 import kenzo.xbt.masque.data.ConfigRepository
+import kenzo.xbt.masque.data.ConfigCheck
 import kenzo.xbt.masque.data.Engine
+import kenzo.xbt.masque.data.PsiphonMode
 import kenzo.xbt.masque.data.ServerConfig
+import kenzo.xbt.masque.data.TorMode
 import libv2ray.CoreController
 import kenzo.xbt.masque.ui.MainActivity
 import kotlinx.coroutines.CancellationException
@@ -97,6 +101,11 @@ class MasqueVpnService : VpnService() {
 
         override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) {
             if (capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return
+            // Capability changes arrive for every underlying network (Wi-Fi and each SIM),
+            // not only the one in use. Letting a bystander network replace the current one
+            // flapped the session between networks and tore the tunnel down on cellular.
+            val current = networkState.value
+            if (current.network != null && current.network != network && current.validated) return
             // Do not require Android validation: on filtered networks the captive-portal probe can fail
             // while QUIC to the gateway still works. Tunnel readiness is the real validation.
             val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -208,7 +217,9 @@ class MasqueVpnService : VpnService() {
             previous.generation + if (changed) 1L else 0L,
         )
         if (changed || previous.validated != nextValidated) networkState.value = next
-        runCatching { setUnderlyingNetworks(if (network != null) arrayOf(network) else null) }
+        if (tun != null) {
+            runCatching { setUnderlyingNetworks(if (network != null) arrayOf(network) else null) }
+        }
     }
 
     private fun shouldAutoResume(): Boolean =
@@ -248,6 +259,13 @@ class MasqueVpnService : VpnService() {
             setAutoResume(false)
             finishSession(Phase.ERROR, "No configuration is selected")
             return
+        }
+        if (config.engine == Engine.XRAY) {
+            ConfigCheck.problem(config)?.let { problem ->
+                setAutoResume(false)
+                finishSession(Phase.ERROR, problem)
+                return
+            }
         }
 
         var retryDelayMs = INITIAL_RETRY_DELAY_MS
@@ -319,6 +337,16 @@ class MasqueVpnService : VpnService() {
             if (!currentNetwork.validated || currentNetwork.generation != networkGeneration) {
                 return "Network changed while connecting"
             }
+            // A SOCKS greeting is not traffic. On some carriers the gateway answered the
+            // handshake and the app showed Connected while nothing passed, so require one
+            // real request through the core before the TUN opens.
+            if (healthCheckable(config) && !awaitTraffic(process, config, networkGeneration)) {
+                return when {
+                    !process.isAlive -> diagnostics.failure(false)
+                    networkState.value.generation != networkGeneration -> "Network changed while connecting"
+                    else -> "Tunnel connected but carried no traffic; reconnecting"
+                }
+            }
 
             openTunnel(config)
             currentNetwork.network?.let { setUnderlyingNetworks(arrayOf(it)) }
@@ -326,7 +354,7 @@ class MasqueVpnService : VpnService() {
             val configName = config.remark.trim().ifBlank { "VPN" }
             VpnState.update(Phase.CONNECTED, "Connected", connectedSince)
             notify(notification(configName, "Connected", withStop = true))
-            return watchConnection(process, connectedSince, configName, networkGeneration)
+            return watchConnection(process, config, connectedSince, configName, networkGeneration)
         } catch (e: CancellationException) {
             throw e
         } catch (e: LinkageError) {
@@ -353,15 +381,37 @@ class MasqueVpnService : VpnService() {
 
             openTunnel(config)
             network.network?.let { setUnderlyingNetworks(arrayOf(it)) }
+            // startLoop only proves the core loaded its config; a bad outbound (for
+            // example the old "native" dialMode) still showed Connected with no traffic.
+            val controller = xrayController
+                ?: return "Xray Core did not start"
+            VpnState.update(Phase.CONNECTING, "Checking the Xray tunnel…")
+            val carried = withContext(Dispatchers.IO) {
+                runCatching { XrayCoreRuntime.measureDelay(controller) }.isSuccess
+            }
+            if (!carried) return "Xray tunnel carried no traffic; reconnecting"
+            if (!shouldAutoResume()) return "Stopped"
             val connectedSince = SystemClock.elapsedRealtime()
             val configName = config.remark.trim().ifBlank { "VPN" }
             VpnState.update(Phase.CONNECTED, "Connected · Xray Core", connectedSince)
             notify(notification(configName, "Connected · Xray Core", withStop = true))
 
+            var healthFailures = 0
+            var nextHealthCheck = connectedSince + HEALTH_INTERVAL_MS
             while (xrayController?.isRunning == true) {
                 val current = networkState.value
                 if (!current.validated || current.generation != networkGeneration) {
                     return "Network changed; restoring the Xray tunnel"
+                }
+                if (SystemClock.elapsedRealtime() >= nextHealthCheck) {
+                    val alive = withContext(Dispatchers.IO) {
+                        runCatching { XrayCoreRuntime.measureDelay(controller) }.isSuccess
+                    }
+                    healthFailures = if (alive) 0 else healthFailures + 1
+                    if (healthFailures >= HEALTH_FAILURE_LIMIT) {
+                        return "Xray tunnel stopped carrying traffic; reconnecting"
+                    }
+                    nextHealthCheck = SystemClock.elapsedRealtime() + HEALTH_INTERVAL_MS
                 }
                 delay(500)
             }
@@ -404,18 +454,51 @@ class MasqueVpnService : VpnService() {
         }
     }
 
+    /** Plain tunnels can be probed cheaply; Tor/Psiphon exits are slow and flaky to probe. */
+    private fun healthCheckable(config: ServerConfig): Boolean =
+        config.torMode == TorMode.OFF && config.psiphonMode == PsiphonMode.OFF &&
+            !Regex("[A-Za-z]{2}").matches(config.handshakeVia.trim())
+
+    private suspend fun awaitTraffic(
+        process: Process,
+        config: ServerConfig,
+        networkGeneration: Long,
+    ): Boolean {
+        val port = AetherCore.proxyPort(config, AetherCore.SESSION_PORT)
+        val deadline = SystemClock.elapsedRealtime() + TRAFFIC_CHECK_LIMIT_MS
+        while (process.isAlive && SystemClock.elapsedRealtime() < deadline) {
+            val network = networkState.value
+            if (!network.validated || network.generation != networkGeneration) return false
+            if (withContext(Dispatchers.IO) { Socks5.probe(AetherCore.LOOPBACK, port) }) return true
+            delay(1_500)
+        }
+        return false
+    }
+
     private suspend fun watchConnection(
         process: Process,
+        config: ServerConfig,
         connectedSince: Long,
         configName: String,
         networkGeneration: Long,
     ): String {
         var rejectedSeen = VpnState.exit.value.rejected
         var acceptedSeen = VpnState.exit.value.acceptedCount
+        var healthFailures = 0
+        var nextHealthCheck = connectedSince + HEALTH_INTERVAL_MS
         while (process.isAlive) {
             val network = networkState.value
             if (!network.validated || network.generation != networkGeneration) {
                 return "Network changed; restoring the tunnel"
+            }
+            if (healthCheckable(config) && SystemClock.elapsedRealtime() >= nextHealthCheck) {
+                val port = AetherCore.proxyPort(config, AetherCore.SESSION_PORT)
+                val alive = withContext(Dispatchers.IO) { Socks5.probe(AetherCore.LOOPBACK, port) }
+                healthFailures = if (alive) 0 else healthFailures + 1
+                if (healthFailures >= HEALTH_FAILURE_LIMIT) {
+                    return "Tunnel stopped carrying traffic; reconnecting"
+                }
+                nextHealthCheck = SystemClock.elapsedRealtime() + HEALTH_INTERVAL_MS
             }
             delay(500)
             val info = VpnState.exit.value
@@ -443,9 +526,10 @@ class MasqueVpnService : VpnService() {
             .addAddress(TUN_IPV6, 128)
             .addRoute("0.0.0.0", 0)
             .addRoute("::", 0)
+            // IPv4 DNS servers only: AAAA answers still arrive over them, while an IPv6
+            // DNS server stalls resolution when the tunnel's IPv6 path is not carrying.
             .addDnsServer("1.1.1.1")
             .addDnsServer("1.0.0.1")
-            .addDnsServer("2606:4700:4700::1111")
             .setMetered(false)
         builder.addDisallowedApplication(packageName)
         AppBypassRepository.excludedPackages(this)
@@ -461,7 +545,15 @@ class MasqueVpnService : VpnService() {
         val fd = builder.establish() ?: throw IllegalStateException("The VPN permission was not granted")
         tun = fd
         if (config.engine == Engine.XRAY) {
-            xrayController = XrayCoreRuntime.start(this, config, fd.fd)
+            // Xray duplicates the descriptor for itself but also sets O_NONBLOCK on, and
+            // on failure closes, the descriptor it is handed. Hand it a duplicate so the
+            // service's own TUN descriptor is never closed from under it.
+            val xrayFd = fd.dup()
+            try {
+                xrayController = XrayCoreRuntime.start(this, config, xrayFd.fd)
+            } finally {
+                runCatching { xrayFd.close() }
+            }
             xrayRunning = true
         } else {
             val configFile = File(filesDir, "hev-socks5-tunnel.yaml")
@@ -601,7 +693,12 @@ class MasqueVpnService : VpnService() {
         private const val ACTION_RESTART = "kenzo.xbt.masque.RESTART"
         private const val CHANNEL_ID = "masque_status"
         private const val NOTIFICATION_ID = 1
-        private const val MTU = 1500
+        // 1280 is the inner MTU the Aether netstack and CONNECT-IP carry; a 1500 TUN
+        // black-holed large UDP/QUIC packets, worst on cellular paths.
+        private const val MTU = 1280
+        private const val TRAFFIC_CHECK_LIMIT_MS = 25_000L
+        private const val HEALTH_INTERVAL_MS = 60_000L
+        private const val HEALTH_FAILURE_LIMIT = 3
         private const val TUN_IPV4 = "198.18.0.1"
         private const val TUN_IPV6 = "fc00::1"
         private const val PREFERENCES = "masque_service"

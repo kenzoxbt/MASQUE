@@ -25,10 +25,23 @@ object ConnectionTester {
             }
         }
         if (config.engine == Engine.XRAY) {
+            if (live) {
+                // Xray allows one core instance per process; test the running tunnel
+                // instead of starting a second core beside it.
+                val controller = XrayCoreRuntime.activeController()
+                    ?: return Socks5.TestResult(false, -1, "Xray Core is not running")
+                return withContext(Dispatchers.IO) {
+                    try {
+                        Socks5.TestResult(true, XrayCoreRuntime.measureDelay(controller), "Reachable")
+                    } catch (error: Throwable) {
+                        Socks5.TestResult(false, -1, error.message ?: "No answer from the tunnel")
+                    }
+                }
+            }
             val port = ServerSocket(0).use { it.localPort }
             val controller = try {
                 withContext(Dispatchers.IO) { XrayCoreRuntime.start(context, config, 0, port) }
-            } catch (error: Exception) {
+            } catch (error: Throwable) {
                 return Socks5.TestResult(false, -1, error.message ?: "Xray Core could not start")
             }
             return try {
