@@ -404,7 +404,7 @@ jobs:
           printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$keystore"
           chmod 600 "$keystore"
           chmod +x gradlew
-          ./gradlew --no-daemon assembleRelease \
+          ./gradlew --no-daemon assembleNormalRelease assembleFullRelease \
             -Pandroid.injected.signing.store.file="$keystore" \
             -Pandroid.injected.signing.store.password="$KEYSTORE_PASSWORD" \
             -Pandroid.injected.signing.key.alias="$KEY_ALIAS" \
@@ -421,12 +421,16 @@ jobs:
           VERSION_CODE: ${{ steps.version.outputs.code }}
         run: |
           set -euo pipefail
-          dir=app/build/outputs/apk/release
+          dir=app/build/outputs/apk
           expected=(
-            "MASQUE_${VERSION}_armeabi-v7a.apk"
-            "MASQUE_${VERSION}_arm64-v8a.apk"
-            "MASQUE_${VERSION}_x86.apk"
-            "MASQUE_${VERSION}_x86_64.apk"
+            "normal/release/MASQUE_${VERSION}_armeabi-v7a.apk"
+            "normal/release/MASQUE_${VERSION}_arm64-v8a.apk"
+            "normal/release/MASQUE_${VERSION}_x86.apk"
+            "normal/release/MASQUE_${VERSION}_x86_64.apk"
+            "full/release/MASQUE_${VERSION}_Full_armeabi-v7a.apk"
+            "full/release/MASQUE_${VERSION}_Full_arm64-v8a.apk"
+            "full/release/MASQUE_${VERSION}_Full_x86.apk"
+            "full/release/MASQUE_${VERSION}_Full_x86_64.apk"
           )
 
           echo "=== Expected APK outputs ==="
@@ -438,15 +442,15 @@ jobs:
             }
           done
 
-          if find "$dir" -maxdepth 1 -type f -iname '*universal*.apk' | grep -q .; then
+          if find "$dir" -type f -iname '*universal*.apk' | grep -q .; then
             echo "::error::Universal APKs are forbidden"
             ls -la "$dir"
             exit 1
           fi
 
-          count="$(find "$dir" -maxdepth 1 -type f -name 'MASQUE_*.apk' | wc -l)"
-          if [ "$count" -ne 4 ]; then
-            echo "::error::Expected exactly 4 APKs, found $count"
+          count="$(find "$dir" -type f -name 'MASQUE_*.apk' | wc -l)"
+          if [ "$count" -ne 8 ]; then
+            echo "::error::Expected exactly 8 APKs, found $count"
             ls -la "$dir"
             exit 1
           fi
@@ -485,7 +489,7 @@ jobs:
           done
 
           (cd "$dir" && sha256sum "${expected[@]}" > SHA256SUMS.txt && cat SHA256SUMS.txt)
-          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+          mkdir -p release-apks && cp "${expected[@]/#/$dir/}" release-apks/ && echo "dir=release-apks" >> "$GITHUB_OUTPUT"
 
       - name: Publish the GitHub release
         if: github.ref == 'refs/heads/main'
@@ -505,6 +509,7 @@ jobs:
           Android VPN client built on the Aether core.
 
           ### Download
+          Normal edition includes only the MASQUE protocol. Full edition includes all available Aether protocols.
           Choose the APK for your device architecture:
           - arm64-v8a: most modern phones
           - armeabi-v7a: older 32-bit devices

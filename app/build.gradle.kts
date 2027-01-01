@@ -16,8 +16,8 @@ android {
         applicationId = "kenzo.xbt.masque"
         minSdk = 29
         targetSdk = 34
-        versionCode = 40
-        versionName = "2.4.7"
+        versionCode = 41
+        versionName = "2.4.8"
 
         splits {
             abi {
@@ -26,6 +26,18 @@ android {
                 include("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
                 isUniversalApk = false
             }
+        }
+    }
+
+    flavorDimensions += "edition"
+    productFlavors {
+        create("normal") {
+            dimension = "edition"
+            buildConfigField("boolean", "FULL_EDITION", "false")
+        }
+        create("full") {
+            dimension = "edition"
+            buildConfigField("boolean", "FULL_EDITION", "true")
         }
     }
 
@@ -63,7 +75,7 @@ android {
             .map { it as com.android.build.gradle.internal.api.ApkVariantOutputImpl }
             .forEach { output ->
                 val abi = output.getFilter("ABI") ?: "universal"
-                output.outputFileName = "MASQUE_${variant.versionName}_${abi}.apk"
+                output.outputFileName = if (variant.flavorName == "full") "MASQUE_${variant.versionName}_Full_${abi}.apk" else "MASQUE_${variant.versionName}_${abi}.apk"
             }
     }
 

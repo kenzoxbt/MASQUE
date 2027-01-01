@@ -46,6 +46,7 @@ import kenzo.xbt.masque.data.PsiphonStrategy
 import kenzo.xbt.masque.data.PsiphonTactics
 import kenzo.xbt.masque.data.Opener
 import kenzo.xbt.masque.data.label
+import kenzo.xbt.masque.BuildConfig
 import kenzo.xbt.masque.R
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -59,7 +60,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
     val newId = rememberSaveable { ConfigRepository.newId() }
 
     var remark by rememberSaveable { mutableStateOf(existing?.remark.orEmpty()) }
-    var protocol by rememberSaveable { mutableStateOf(existing?.protocol ?: Protocol.MASQUE) }
+    var protocol by rememberSaveable { mutableStateOf(if (BuildConfig.FULL_EDITION) existing?.protocol ?: Protocol.MASQUE else Protocol.MASQUE) }
     var engine by rememberSaveable { mutableStateOf(existing?.engine ?: Engine.AETHER) }
     var xrayMasqueUri by rememberSaveable { mutableStateOf(existing?.xrayMasqueUri.orEmpty()) }
     var scanMode by rememberSaveable { mutableStateOf(existing?.scanMode ?: ScanMode.BALANCED) }
@@ -82,11 +83,11 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
     var dns by rememberSaveable { mutableStateOf(existing?.dns.orEmpty()) }
     var exitLoc by rememberSaveable { mutableStateOf(existing?.exitLoc.orEmpty()) }
     var upstreamProxy by rememberSaveable { mutableStateOf(existing?.upstreamProxy.orEmpty()) }
-    var torMode by rememberSaveable { mutableStateOf(existing?.torMode ?: if (existing?.tor == true) TorMode.CHAIN else TorMode.OFF) }
+    var torMode by rememberSaveable { mutableStateOf(if (BuildConfig.FULL_EDITION) existing?.torMode ?: if (existing?.tor == true) TorMode.CHAIN else TorMode.OFF else TorMode.OFF) }
     var torBridges by rememberSaveable { mutableStateOf(existing?.torBridges ?: TorBridgeMode.AUTO) }
     var torBridgeLines by rememberSaveable { mutableStateOf(existing?.torBridgeLines.orEmpty()) }
     var torRelays by rememberSaveable { mutableStateOf(existing?.torRelays ?: TorRelayMode.AUTO) }
-    var psiphonMode by rememberSaveable { mutableStateOf(existing?.psiphonMode ?: if (existing?.psiphon == true) PsiphonMode.CHAIN else PsiphonMode.OFF) }
+    var psiphonMode by rememberSaveable { mutableStateOf(if (BuildConfig.FULL_EDITION) existing?.psiphonMode ?: if (existing?.psiphon == true) PsiphonMode.CHAIN else PsiphonMode.OFF else PsiphonMode.OFF) }
     var psiphonStrategy by rememberSaveable { mutableStateOf(existing?.psiphonStrategy ?: PsiphonStrategy.AUTO) }
     var psiphonTactics by rememberSaveable { mutableStateOf(existing?.psiphonTactics ?: PsiphonTactics.AUTO) }
     var psiphonCdnIps by rememberSaveable { mutableStateOf(existing?.psiphonCdnIps.orEmpty()) }
@@ -351,7 +352,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                     engine = it
                     if (it == Engine.XRAY) protocol = Protocol.MASQUE
                 }
-                ChoiceField(stringResource(R.string.protocol), if (engine == Engine.XRAY) listOf(Protocol.MASQUE) else Protocol.entries, protocol, { it.label }) { protocol = it }
+                ChoiceField(stringResource(R.string.protocol), if (engine == Engine.XRAY || !BuildConfig.FULL_EDITION) listOf(Protocol.MASQUE) else Protocol.entries, protocol, { it.label }) { protocol = it }
             }
 
             if (engine == Engine.AETHER) {
@@ -462,6 +463,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 Hint(stringResource(R.string.upstream_hint))
             }
 
+            if (BuildConfig.FULL_EDITION) {
             Section(stringResource(R.string.section_optional_exits)) {
                 Hint(stringResource(R.string.optional_exits_hint))
                 ChoiceField(stringResource(R.string.tor_mode), TorMode.entries, torMode, { it.label }) { torMode = it }
@@ -498,12 +500,14 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 }
             }
 
+            }
             Section(stringResource(R.string.section_routing)) {
                 SettingField(stringResource(R.string.route_block), routeBlock, { routeBlock = it }, placeholder = "example.com, port:25, private")
                 SettingField(stringResource(R.string.route_direct), routeDirect, { routeDirect = it }, placeholder = "full:example.com, 10.0.0.0/8")
                 Hint(stringResource(R.string.routing_hint))
             }
 
+            if (BuildConfig.FULL_EDITION) {
             Section("Advanced Aether") {
                 Hint("Zero Trust, local proxies, TLS, timing, Tor/Psiphon and core options. Empty fields keep core defaults.")
                 SettingField("Zero Trust team", team, { team = it })
@@ -558,6 +562,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                 ToggleRow("No WireGuard profile retry", "", noProfileRetry) { noProfileRetry = it }
                 ToggleRow("No QUIC v2 opener", "", noQuicV2) { noQuicV2 = it }
                 ToggleRow("Log traffic stats", "", stats) { stats = it }
+            }
             }
             }
             } else {

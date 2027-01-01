@@ -10,14 +10,21 @@ MASQUE is an Android VPN client built on the [Aether](https://github.com/pattern
   <img src="docs/screenshots/connected.jpg" alt="MASQUE connected" width="260">
 </p>
 
+## Editions
+
+- **Normal** (`MASQUE_<version>_<abi>.apk`): only the MASQUE protocol (HTTP/3 or HTTP/2), through Aether or Xray Core.
+- **Full** (`MASQUE_<version>_Full_<abi>.apk`): all available Aether protocols — MASQUE HTTP/3 and HTTP/2, WireGuard/WARP, Gool (WireGuard over MASQUE), classic WARP-in-WARP, MASQUE-in-MASQUE, Handshake Via, Tor chain/reverse/only, Psiphon chain/reverse/only, and Cloudflare Zero Trust, with the related advanced options.
+
+Both editions share the same application ID and signing key; install one or the other for your device ABI. The in-app updater always downloads the latest release in the same edition and ABI.
+
 ## Features
 
 - MASQUE over HTTP/3 or HTTP/2, with configurable SNI and TLS fingerprint
-- WireGuard, WARP-in-WARP, MASQUE-in-MASQUE, and WireGuard over MASQUE
+- Full edition: WireGuard, WARP-in-WARP, MASQUE-in-MASQUE, and WireGuard over MASQUE
 - Automatic gateway discovery or a fixed gateway address
 - Scan modes, traffic obfuscation, IPv4/IPv6 selection, and custom DNS
 - Routing rules by domain, IP/CIDR, port, and keyword
-- Optional Tor and Psiphon exits
+- Full edition: optional Tor and Psiphon exits and Cloudflare Zero Trust
 - Upstream SOCKS5/HTTP proxy support
 - WARP key registration and management
 - Automatic recovery after network changes
@@ -41,7 +48,7 @@ Read [PRIVACY.md](PRIVACY.md) for the full privacy notes. Please review the conf
 
 ## Build
 
-The manually dispatched workflow in `.github/workflows/build.yml` builds the pinned Aether core and the required native components, then signs and publishes exactly four ABI-specific APKs:
+The manually dispatched workflow in `.github/workflows/build.yml` builds the pinned Aether core and the required native components, then signs and publishes eight ABI-specific APKs (four Normal and four Full):
 
 - `armeabi-v7a`
 - `arm64-v8a`

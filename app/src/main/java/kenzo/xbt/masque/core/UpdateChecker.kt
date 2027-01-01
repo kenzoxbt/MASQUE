@@ -45,12 +45,12 @@ object UpdateChecker {
 
             val assets = json.optJSONArray("assets") ?: return@withContext null
             // Walk the device's ABI preference order and require an exact
-            // MASQUE_<version>_<abi>.apk asset. Exact matching matters:
+            // MASQUE_<version>_[Full_]<abi>.apk asset for this edition. Exact matching matters:
             // "x86" is a substring of "x86_64", so contains() could pick
             // the wrong APK. Never fall back to the release page or another ABI.
             for (abi in Build.SUPPORTED_ABIS) {
                 if (abi !in RELEASE_ABIS) continue
-                val expectedName = "MASQUE_${latest}_$abi.apk"
+                val expectedName = if (BuildConfig.FULL_EDITION) "MASQUE_${latest}_Full_$abi.apk" else "MASQUE_${latest}_$abi.apk"
                 for (index in 0 until assets.length()) {
                     val asset = assets.optJSONObject(index) ?: continue
                     if (!asset.optString("name").equals(expectedName, ignoreCase = true)) continue
