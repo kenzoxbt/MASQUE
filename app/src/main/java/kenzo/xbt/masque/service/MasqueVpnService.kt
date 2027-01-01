@@ -23,6 +23,8 @@ import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import kenzo.xbt.masque.core.AetherCore
 import kenzo.xbt.masque.core.Phase
+import kenzo.xbt.masque.BuildConfig
+import kenzo.xbt.masque.core.Scanner
 import kenzo.xbt.masque.core.Socks5
 import kenzo.xbt.masque.core.TProxyService
 import kenzo.xbt.masque.core.VpnState
@@ -30,6 +32,10 @@ import kenzo.xbt.masque.data.AppBypassRepository
 import kenzo.xbt.masque.data.ConfigRepository
 import kenzo.xbt.masque.data.ConfigCheck
 import kenzo.xbt.masque.data.Engine
+import kenzo.xbt.masque.data.Fingerprint
+import kenzo.xbt.masque.data.IpVersion
+import kenzo.xbt.masque.data.Protocol
+import kenzo.xbt.masque.data.Transport
 import kenzo.xbt.masque.data.PsiphonMode
 import kenzo.xbt.masque.data.ServerConfig
 import kenzo.xbt.masque.data.TorMode
@@ -59,6 +65,8 @@ import java.io.IOException
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.cos
 import kotlin.math.sin
+
+private data class AttemptResult(val reason: String, val connected: Boolean = false)
 
 private data class NetworkSnapshot(
     val network: Network?,
@@ -269,12 +277,23 @@ class MasqueVpnService : VpnService() {
         }
 
         var retryDelayMs = INITIAL_RETRY_DELAY_MS
+        val variants = attemptVariants(config)
+        var variantIndex = 0
         try {
             while (currentCoroutineContext().isActive && shouldAutoResume()) {
                 val network = networkState.first { it.validated || !shouldAutoResume() }
                 if (!shouldAutoResume()) break
 
-                val reason = runConnectionAttempt(config, network.generation)
+                val attempt = runConnectionAttempt(variants[variantIndex], network.generation, variants.size > 1)
+                val reason = attempt.reason
+                // Automatic ladder: a stage that never carried traffic hands over to the next
+                // stage instead of retrying the same blocked shape forever. A stage that did
+                // connect keeps its place, and a network change retries the same stage.
+                if (!attempt.connected && variants.size > 1 &&
+                    !reason.contains("Network changed") && !reason.contains("restoring the tunnel")
+                ) {
+                    variantIndex = (variantIndex + 1) % variants.size
+                }
                 if (!shouldAutoResume()) break
 
                 val waitingForInternet = !networkState.value.validated
@@ -304,17 +323,24 @@ class MasqueVpnService : VpnService() {
         }
     }
 
-    private suspend fun runConnectionAttempt(config: ServerConfig, networkGeneration: Long): String {
-        if (config.engine == Engine.XRAY) return runXrayConnectionAttempt(config, networkGeneration)
+    private suspend fun runConnectionAttempt(requested: ServerConfig, networkGeneration: Long, ladder: Boolean = false): AttemptResult {
+        if (requested.engine == Engine.XRAY) return runXrayConnectionAttempt(requested, networkGeneration)
+        val cachedEndpoint = cachedEndpoint(requested)
+        val config = if (cachedEndpoint != null) {
+            requested.copy(serverHost = cachedEndpoint.substringBeforeLast(':'), serverPort = cachedEndpoint.substringAfterLast(':'))
+        } else {
+            requested
+        }
         var process: Process? = null
         try {
             VpnState.resetExit()
-            VpnState.update(Phase.CONNECTING, "Starting the core…")
+            VpnState.update(Phase.CONNECTING, "Trying " + variantLabel(config) + "…")
             val diagnostics = kenzo.xbt.masque.core.CoreDiagnostics()
             val psiphonReady = AtomicBoolean(false)
             process = AetherCore.start(this, config, AetherCore.SESSION_PORT) { line ->
                 diagnostics.observe(line)
                 VpnState.observeLine(line)
+                Scanner.parse(line)?.outer?.let { rememberEndpoint(requested, it) }
                 if (line.contains("psiphon is ready", ignoreCase = true)) psiphonReady.set(true)
             }
             core = process
@@ -322,30 +348,32 @@ class MasqueVpnService : VpnService() {
             val ready = awaitReadyOrNetworkChange(
                 process,
                 AetherCore.proxyPort(config, AetherCore.SESSION_PORT),
-                AetherCore.readyTimeoutMs(config),
+                AetherCore.readyTimeoutMs(config)?.let { if (ladder) minOf(it, LADDER_STAGE_LIMIT_MS) else it },
                 networkGeneration,
             ) { !AetherCore.requiresPsiphonReady(config) || psiphonReady.get() }
 
             if (!ready) {
-                return when {
+                if (cachedEndpoint != null) forgetEndpoint(requested)
+                return AttemptResult(when {
                     !process.isAlive -> diagnostics.failure(false)
                     networkState.value.generation != networkGeneration -> "Network changed while connecting"
                     else -> "Connection timed out before the tunnel carried traffic"
-                }
+                })
             }
             val currentNetwork = networkState.value
             if (!currentNetwork.validated || currentNetwork.generation != networkGeneration) {
-                return "Network changed while connecting"
+                return AttemptResult("Network changed while connecting")
             }
             // A SOCKS greeting is not traffic. On some carriers the gateway answered the
             // handshake and the app showed Connected while nothing passed, so require one
             // real request through the core before the TUN opens.
             if (healthCheckable(config) && !awaitTraffic(process, config, networkGeneration)) {
-                return when {
+                if (cachedEndpoint != null) forgetEndpoint(requested)
+                return AttemptResult(when {
                     !process.isAlive -> diagnostics.failure(false)
                     networkState.value.generation != networkGeneration -> "Network changed while connecting"
-                    else -> "Tunnel connected but carried no traffic; reconnecting"
-                }
+                    else -> "Tunnel connected but carried no traffic; trying the next mode"
+                })
             }
 
             openTunnel(config)
@@ -354,13 +382,16 @@ class MasqueVpnService : VpnService() {
             val configName = config.remark.trim().ifBlank { "VPN" }
             VpnState.update(Phase.CONNECTED, "Connected", connectedSince)
             notify(notification(configName, "Connected", withStop = true))
-            return watchConnection(process, config, connectedSince, configName, networkGeneration)
+            return AttemptResult(
+                watchConnection(process, config, connectedSince, configName, networkGeneration),
+                connected = true,
+            )
         } catch (e: CancellationException) {
             throw e
         } catch (e: LinkageError) {
             throw e
         } catch (e: Exception) {
-            return e.message ?: "The connection failed (" + e.javaClass.simpleName + ")"
+            return AttemptResult(e.message ?: "The connection failed (" + e.javaClass.simpleName + ")")
         } finally {
             withContext(NonCancellable) {
                 releaseTunnel()
@@ -370,13 +401,13 @@ class MasqueVpnService : VpnService() {
         }
     }
 
-    private suspend fun runXrayConnectionAttempt(config: ServerConfig, networkGeneration: Long): String {
+    private suspend fun runXrayConnectionAttempt(config: ServerConfig, networkGeneration: Long): AttemptResult {
         try {
             VpnState.resetExit()
             VpnState.update(Phase.CONNECTING, "Starting Xray Core…")
             val network = networkState.value
             if (!network.validated || network.generation != networkGeneration) {
-                return "Network changed while connecting"
+                return AttemptResult("Network changed while connecting")
             }
 
             openTunnel(config)
@@ -384,13 +415,13 @@ class MasqueVpnService : VpnService() {
             // startLoop only proves the core loaded its config; a bad outbound (for
             // example the old "native" dialMode) still showed Connected with no traffic.
             val controller = xrayController
-                ?: return "Xray Core did not start"
+                ?: return AttemptResult("Xray Core did not start")
             VpnState.update(Phase.CONNECTING, "Checking the Xray tunnel…")
             val carried = withContext(Dispatchers.IO) {
                 runCatching { XrayCoreRuntime.measureDelay(controller) }.isSuccess
             }
-            if (!carried) return "Xray tunnel carried no traffic; reconnecting"
-            if (!shouldAutoResume()) return "Stopped"
+            if (!carried) return AttemptResult("Xray tunnel carried no traffic; reconnecting")
+            if (!shouldAutoResume()) return AttemptResult("Stopped")
             val connectedSince = SystemClock.elapsedRealtime()
             val configName = config.remark.trim().ifBlank { "VPN" }
             VpnState.update(Phase.CONNECTED, "Connected · Xray Core", connectedSince)
@@ -401,7 +432,7 @@ class MasqueVpnService : VpnService() {
             while (xrayController?.isRunning == true) {
                 val current = networkState.value
                 if (!current.validated || current.generation != networkGeneration) {
-                    return "Network changed; restoring the Xray tunnel"
+                    return AttemptResult("Network changed; restoring the Xray tunnel", connected = true)
                 }
                 if (SystemClock.elapsedRealtime() >= nextHealthCheck) {
                     val alive = withContext(Dispatchers.IO) {
@@ -409,24 +440,99 @@ class MasqueVpnService : VpnService() {
                     }
                     healthFailures = if (alive) 0 else healthFailures + 1
                     if (healthFailures >= HEALTH_FAILURE_LIMIT) {
-                        return "Xray tunnel stopped carrying traffic; reconnecting"
+                        return AttemptResult("Xray tunnel stopped carrying traffic; reconnecting", connected = true)
                     }
                     nextHealthCheck = SystemClock.elapsedRealtime() + HEALTH_INTERVAL_MS
                 }
                 delay(500)
             }
-            return "Xray Core stopped unexpectedly"
+            return AttemptResult("Xray Core stopped unexpectedly", connected = true)
         } catch (e: CancellationException) {
             throw e
         } catch (e: LinkageError) {
             throw e
         } catch (e: Exception) {
-            return e.message ?: "Xray connection failed (" + e.javaClass.simpleName + ")"
+            return AttemptResult(e.message ?: "Xray connection failed (" + e.javaClass.simpleName + ")")
         } finally {
             withContext(NonCancellable) {
                 releaseTunnel()
             }
         }
+    }
+
+
+    /**
+     * The automatic fallback ladder for an Automatic transport, from the Patt channel findings:
+     * MASQUE HTTP/2 first (easiest on every operator), then HTTP/2 with Fragment+Fingerprint,
+     * then HTTP/3 with SNI, and in Full also WireGuard IPv6, Gool over HTTP/2 and a Psiphon
+     * chain. ECH is never in the automatic chain (its domain is blocked); it stays a manual
+     * Advanced option. An explicit HTTP/2 or HTTP/3 choice is respected as a single attempt.
+     * Nothing here is keyed to the SIM operator: the firewall a connection lands on is what
+     * matters, so the app tests each stage with real traffic on the current network.
+     */
+    private fun attemptVariants(config: ServerConfig): List<ServerConfig> {
+        if (config.engine == Engine.XRAY || config.transport != Transport.AUTO) return listOf(config)
+        val base = config.copy(ech = false)
+        if (!base.protocol.overMasque) return listOf(base)
+        val reverse = base.torMode == TorMode.REVERSE || base.psiphonMode == PsiphonMode.REVERSE
+        val handshake = base.handshakeVia.isNotBlank()
+        val h2 = base.copy(transport = Transport.HTTP2)
+        val h2Fragment = h2.copy(
+            fragment = true,
+            fragmentSize = base.fragmentSize.ifBlank { "1-5" },
+            fingerprint = Fingerprint.SEMI_PYTHON,
+        )
+        val h3 = base.copy(transport = Transport.HTTP3, fragment = false)
+        if (reverse) return listOf(h2, h2Fragment)
+        if (handshake) return listOf(h3)
+        val stages = mutableListOf(h2, h2Fragment, h3)
+        if (BuildConfig.FULL_EDITION && base.protocol == Protocol.MASQUE &&
+            base.torMode == TorMode.OFF && base.psiphonMode == PsiphonMode.OFF
+        ) {
+            stages += base.copy(
+                protocol = Protocol.WIREGUARD, transport = Transport.HTTP2,
+                ipVersion = IpVersion.V6, serverHost = "", serverPort = "",
+            )
+            stages += base.copy(
+                protocol = Protocol.WIREGUARD_OVER_MASQUE, transport = Transport.HTTP2,
+                serverHost = "", serverPort = "", outerHop = "", innerHop = "",
+            )
+            stages += h2.copy(psiphon = true, psiphonMode = PsiphonMode.CHAIN)
+        }
+        return stages
+    }
+
+    private fun variantLabel(config: ServerConfig): String = buildString {
+        append(config.protocol.label)
+        if (config.protocol.overMasque) append(" ").append(config.transport.label)
+        if (config.fragment && config.transport == Transport.HTTP2) append(" + Fragment")
+        if (config.psiphonMode != PsiphonMode.OFF) append(" + Psiphon")
+        if (config.torMode != TorMode.OFF) append(" + Tor")
+    }
+
+    // Last gateway that carried traffic for this stage shape, so a reconnect starts from a
+    // known-good endpoint instead of a fresh scan; a cached endpoint that fails is forgotten
+    // and the next attempt scans again. The scan itself is capped per ladder stage.
+    private fun endpointKey(config: ServerConfig): String =
+        "endpoint_" + config.protocol.name + "_" + config.transport.name + "_" +
+            config.fragment + "_" + config.psiphonMode.name + "_" + config.ipVersion.name
+
+    private fun cachedEndpoint(config: ServerConfig): String? {
+        if (config.protocol != Protocol.MASQUE || config.serverHost.isNotBlank()) return null
+        return getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE)
+            .getString(endpointKey(config), null)
+            ?.takeIf { it.substringAfterLast(':').toIntOrNull() != null }
+    }
+
+    private fun rememberEndpoint(config: ServerConfig, endpoint: String) {
+        if (config.protocol != Protocol.MASQUE) return
+        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+            .putString(endpointKey(config), endpoint).apply()
+    }
+
+    private fun forgetEndpoint(config: ServerConfig) {
+        getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit()
+            .remove(endpointKey(config)).apply()
     }
 
     private suspend fun awaitReadyOrNetworkChange(
@@ -469,7 +575,7 @@ class MasqueVpnService : VpnService() {
         while (process.isAlive && SystemClock.elapsedRealtime() < deadline) {
             val network = networkState.value
             if (!network.validated || network.generation != networkGeneration) return false
-            if (withContext(Dispatchers.IO) { Socks5.probe(AetherCore.LOOPBACK, port) }) return true
+            if (withContext(Dispatchers.IO) { Socks5.probeBidirectional(AetherCore.LOOPBACK, port) }) return true
             delay(1_500)
         }
         return false
@@ -493,7 +599,7 @@ class MasqueVpnService : VpnService() {
             }
             if (healthCheckable(config) && SystemClock.elapsedRealtime() >= nextHealthCheck) {
                 val port = AetherCore.proxyPort(config, AetherCore.SESSION_PORT)
-                val alive = withContext(Dispatchers.IO) { Socks5.probe(AetherCore.LOOPBACK, port) }
+                val alive = withContext(Dispatchers.IO) { Socks5.probeBidirectional(AetherCore.LOOPBACK, port) }
                 healthFailures = if (alive) 0 else healthFailures + 1
                 if (healthFailures >= HEALTH_FAILURE_LIMIT) {
                     return "Tunnel stopped carrying traffic; reconnecting"
@@ -697,6 +803,7 @@ class MasqueVpnService : VpnService() {
         // black-holed large UDP/QUIC packets, worst on cellular paths.
         private const val MTU = 1280
         private const val TRAFFIC_CHECK_LIMIT_MS = 25_000L
+        private const val LADDER_STAGE_LIMIT_MS = 120_000L
         private const val HEALTH_INTERVAL_MS = 60_000L
         private const val HEALTH_FAILURE_LIMIT = 3
         private const val TUN_IPV4 = "198.18.0.1"

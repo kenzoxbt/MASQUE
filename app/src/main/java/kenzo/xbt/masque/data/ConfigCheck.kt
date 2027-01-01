@@ -30,7 +30,7 @@ object ConfigCheck {
             return "Tor reverse and Psiphon reverse cannot both carry the tunnel."
         }
         if (config.torMode == TorMode.REVERSE || config.psiphonMode == PsiphonMode.REVERSE) {
-            if (!protocol.overMasque || config.transport != Transport.HTTP2 || protocol == Protocol.WARP_IN_WARP) {
+            if (!protocol.overMasque || config.transport == Transport.HTTP3 || protocol == Protocol.WARP_IN_WARP) {
                 return "Reverse mode requires MASQUE over HTTP/2 and does not support classic WARP-in-WARP."
             }
         }
@@ -44,7 +44,7 @@ object ConfigCheck {
             }
         }
         if (config.handshakeVia.isNotBlank()) {
-            if (!protocol.overMasque || config.transport != Transport.HTTP3 ||
+            if (!protocol.overMasque || config.transport == Transport.HTTP2 ||
                 config.torMode == TorMode.ONLY || config.psiphonMode == PsiphonMode.ONLY
             ) return "Handshake Via requires a MASQUE HTTP/3 tunnel, not a Tor-only or Psiphon-only profile."
             val via = config.handshakeVia.trim()
@@ -97,7 +97,7 @@ object ConfigCheck {
         if (protocol.overMasque) {
             val sni = normalizeMasqueSni(config.masqueSni)
             if (sni.isNotEmpty() && !isMasqueSni(sni)) return "MASQUE SNI must be auto, a domain name, or a comma-separated list of domain names."
-            if (config.transport == Transport.HTTP2 && config.fragment) {
+            if (config.transport != Transport.HTTP3 && config.fragment) {
                 if (config.fragmentSize.isNotBlank() && ValueRange.parse(config.fragmentSize, ValueRange.FRAGMENT_SIZE) == null) {
                     return "Fragment size must be 1-4096, or a range such as 100-200."
                 }

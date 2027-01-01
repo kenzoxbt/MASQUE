@@ -71,7 +71,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
     var serverPort by rememberSaveable { mutableStateOf(existing?.serverPort.orEmpty()) }
     var outerHop by rememberSaveable { mutableStateOf(existing?.outerHop.orEmpty()) }
     var innerHop by rememberSaveable { mutableStateOf(existing?.innerHop.orEmpty()) }
-    var transport by rememberSaveable { mutableStateOf(existing?.transport ?: Transport.HTTP3) }
+    var transport by rememberSaveable { mutableStateOf(existing?.transport ?: Transport.AUTO) }
     var masqueSni by rememberSaveable { mutableStateOf(existing?.masqueSni.orEmpty()) }
     var fragment by rememberSaveable { mutableStateOf(existing?.fragment ?: false) }
     var fragmentSize by rememberSaveable { mutableStateOf(existing?.fragmentSize.orEmpty()) }
@@ -414,7 +414,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                     Hint(stringResource(R.string.transport_hint))
                     SettingField(stringResource(R.string.masque_sni), masqueSni, { masqueSni = it }, placeholder = "chatgpt.com")
                     Hint(stringResource(R.string.sni_hint))
-                    if (transport == Transport.HTTP2) {
+                    if (transport != Transport.HTTP3) {
                         ToggleRow(stringResource(R.string.fragment_clienthello), stringResource(R.string.fragment_hint), fragment) { fragment = it }
                         if (fragment) {
                             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -429,7 +429,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                         SettingField(stringResource(R.string.ech_domain), echDomain, { echDomain = it }, placeholder = "cloudflare-ech.com")
                     }
                     ChoiceField(stringResource(R.string.fingerprint), Fingerprint.entries, fingerprint, { it.label }) { fingerprint = it }
-                    if (transport == Transport.HTTP3) {
+                    if (transport != Transport.HTTP2) {
                         ChoiceField(stringResource(R.string.http3_opener), Opener.entries, opener, { it.label }) { opener = it }
                         Hint(stringResource(R.string.opener_hint))
                     }
@@ -490,7 +490,7 @@ fun EditorScreen(configId: String?, onDone: () -> Unit) {
                     SettingField(stringResource(R.string.psiphon_cdn_sets), psiphonCdnSets, { psiphonCdnSets = it }, placeholder = "cloudflare,fastly,cloudfront")
                     Hint(stringResource(R.string.cdn_hint))
                 }
-                if (protocol.overMasque && transport == Transport.HTTP3) {
+                if (protocol.overMasque && transport != Transport.HTTP2) {
                     SettingField(stringResource(R.string.handshake_via), handshakeVia, { handshakeVia = it }, placeholder = "DE or socks5://127.0.0.1:1080")
                     Hint(stringResource(R.string.handshake_via_hint))
                 }

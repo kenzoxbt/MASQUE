@@ -91,7 +91,7 @@
     <string name="tcp_user_timeout">مهلت کاربر TCP (میلی‌ثانیه)</string>
     <string name="gateway_hint">خالی بگذارید تا درگاه در هر اتصال به‌طور خودکار اسکن شود، یا اسکن را بزنید تا همین حالا پیدا و پر شود.</string>
     <string name="please_wait">لطفاً صبر کنید</string>
-    <string name="transport_hint">HTTP/3 توصیه می‌شود. HTTP/2 عمدتاً برای شبکه‌هایی است که QUIC/UDP را مسدود می‌کنند یا برای حالت‌های معکوس Tor/Psiphon.</string>
+    <string name="transport_hint">حالت خودکار اول HTTP/2، بعد HTTP/2 با Fragment و بعد HTTP/3 را با تست واقعی دانلود و آپلود امتحان می‌کند. HTTP/2 یا HTTP/3 را فقط برای اجبار یک حالت انتخاب کنید.</string>
     <string name="fragment_hint">ClientHello مربوط به TLS را تکه‌تکه می‌کند (فقط HTTP/2).</string>
     <string name="ech_hint">نام سرور دست‌دهی را با کلید دامنه ECH پنهان می‌کند.</string>
     <string name="opener_hint">STUN پیش از دست‌دهی HTTP/3 یک بازکننده شبیه تماس می‌فرستد و پیش‌فرض توصیه‌شده در شبکه‌های UDP فیلترشده است.</string>

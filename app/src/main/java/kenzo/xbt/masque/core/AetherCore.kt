@@ -53,7 +53,7 @@ object AetherCore {
      */
     fun arguments(config: ServerConfig, port: Int, scan: Boolean = false): List<String> = buildList {
         val protocol = config.protocol
-        val overHttp2 = protocol.overMasque && config.transport == Transport.HTTP2
+        val overHttp2 = protocol.overMasque && config.transport != Transport.HTTP3
         val torMode = config.torMode.takeUnless { scan && it != TorMode.REVERSE } ?: TorMode.OFF
         val psiphonMode = config.psiphonMode.takeUnless { scan && it != PsiphonMode.REVERSE } ?: PsiphonMode.OFF
         val dialsPsiphon = psiphonMode == PsiphonMode.CHAIN

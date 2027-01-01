@@ -91,7 +91,7 @@
     <string name="tcp_user_timeout">TCP user timeout (ms)</string>
     <string name="gateway_hint">Leave empty and the gateway is scanned automatically each time you connect, or press Scan to find one now and fill these in.</string>
     <string name="please_wait">Please wait</string>
-    <string name="transport_hint">HTTP/3 is recommended. HTTP/2 is mainly for networks that block QUIC/UDP or for reverse Tor/Psiphon modes.</string>
+    <string name="transport_hint">Automatic tries HTTP/2 first, then HTTP/2 with Fragment, then HTTP/3, testing real download and upload at each step. Choose HTTP/2 or HTTP/3 only to force one.</string>
     <string name="fragment_hint">Splits the TLS ClientHello into pieces (HTTP/2 only).</string>
     <string name="ech_hint">Hides the server name of the handshake, using the key of the ECH domain.</string>
     <string name="opener_hint">STUN sends a call-like opener before the HTTP/3 handshake and is the recommended default on filtered UDP networks.</string>

@@ -29,6 +29,8 @@ enum class Protocol(
 
 /** What carries MASQUE: HTTP/3 over QUIC, or HTTP/2 over TCP. */
 enum class Transport(val label: String) {
+    /** Try HTTP/2 first, then the automatic fallback ladder; see MasqueVpnService. */
+    AUTO("Automatic (HTTP/2 first)"),
     HTTP3("HTTP/3"),
     HTTP2("HTTP/2"),
 }
@@ -136,7 +138,9 @@ data class ServerConfig(
     /** The outer and inner hop of a two-hop protocol, as host:port; empty to let the scan find them. */
     val outerHop: String = "",
     val innerHop: String = "",
-    val transport: Transport = Transport.HTTP3,
+    val transport: Transport = Transport.AUTO,
+    /** False only for configs saved before Automatic existed; their old HTTP/3 default migrates to Automatic once. */
+    val transportMigrated: Boolean = true,
     /** The server name of the MASQUE ClientHello; empty for the default. */
     val masqueSni: String = "",
     val fragment: Boolean = false,
@@ -276,6 +280,7 @@ data class ServerConfig(
         .put("outer", outerHop)
         .put("inner", innerHop)
         .put("transport", transport.name)
+        .put("transportMigrated", transportMigrated)
         .put("sni", masqueSni)
         .put("fragment", fragment)
         .put("fragmentSize", fragmentSize)
@@ -378,7 +383,10 @@ data class ServerConfig(
             serverPort = json.optString("port"),
             outerHop = json.optString("outer"),
             innerHop = json.optString("inner"),
-            transport = enumOrDefault(json.optString("transport"), Transport.HTTP3),
+            transport = enumOrDefault(json.optString("transport"), Transport.AUTO).let {
+                if (it == Transport.HTTP3 && !json.optBoolean("transportMigrated", false)) Transport.AUTO else it
+            },
+            transportMigrated = true,
             masqueSni = json.optString("sni"),
             fragment = json.optBoolean("fragment", false),
             fragmentSize = json.optString("fragmentSize"),

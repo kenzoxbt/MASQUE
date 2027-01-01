@@ -12,14 +12,14 @@ MASQUE is an Android VPN client built on the [Aether](https://github.com/pattern
 
 ## Editions
 
-- **Normal** (`MASQUE_<version>_<abi>.apk`): only the MASQUE protocol (HTTP/3 or HTTP/2), through Aether or Xray Core.
+- **Normal** (`MASQUE_<version>_<abi>.apk`): only the MASQUE protocol (Automatic HTTP/2-first fallback, or forced HTTP/3 / HTTP/2), through Aether or Xray Core.
 - **Full** (`MASQUE_<version>_Full_<abi>.apk`): all available Aether protocols — MASQUE HTTP/3 and HTTP/2, WireGuard/WARP, Gool (WireGuard over MASQUE), classic WARP-in-WARP, MASQUE-in-MASQUE, Handshake Via, Tor chain/reverse/only, Psiphon chain/reverse/only, and Cloudflare Zero Trust, with the related advanced options.
 
 Both editions share the same application ID and signing key; install one or the other for your device ABI. The in-app updater always downloads the latest release in the same edition and ABI.
 
 ## Features
 
-- MASQUE over HTTP/3 or HTTP/2, with configurable SNI and TLS fingerprint
+- MASQUE over HTTP/2 or HTTP/3 with configurable SNI and TLS fingerprint; Automatic transport tries HTTP/2, then HTTP/2 with Fragment+Fingerprint, then HTTP/3 (Full also falls back to WireGuard IPv6, Gool over HTTP/2 and a Psiphon chain), and only shows Connected after real download and upload pass, so a handshake that carries no traffic moves to the next mode instead of looking connected
 - Full edition: WireGuard, WARP-in-WARP, MASQUE-in-MASQUE, and WireGuard over MASQUE
 - Automatic gateway discovery or a fixed gateway address
 - Scan modes, traffic obfuscation, IPv4/IPv6 selection, and custom DNS

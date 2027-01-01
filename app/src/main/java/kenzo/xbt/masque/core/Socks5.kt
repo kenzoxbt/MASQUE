@@ -3,6 +3,7 @@ package kenzo.xbt.masque.core
 import java.io.IOException
 import java.net.InetSocketAddress
 import java.net.Socket
+import javax.net.ssl.SSLSocketFactory
 
 /** The little of SOCKS5 the app needs: a readiness greeting and a timed request through a listener. */
 object Socks5 {
@@ -66,6 +67,80 @@ object Socks5 {
                 false
             }
         }
+
+    /**
+     * Download and upload through the listener. Some filtered networks let the handshake and a
+     * small download through while severely limiting upload ("grey" connection), which looked
+     * Connected but carried nothing useful; a 16 KiB upload that gets any HTTP answer back
+     * proves both directions. Manual ping is never the criterion.
+     */
+    fun probeBidirectional(host: String, port: Int): Boolean {
+        if (!probe(host, port)) return false
+        return try {
+            socksConnect(host, port, "speed.cloudflare.com", 443, connectMs = 3_000, readMs = 8_000).use { raw ->
+                val tls = (SSLSocketFactory.getDefault() as SSLSocketFactory)
+                    .createSocket(raw, "speed.cloudflare.com", 443, true)
+                tls.soTimeout = 8_000
+                val body = ByteArray(16 * 1024) { 'a'.code.toByte() }
+                tls.getOutputStream().apply {
+                    write(
+                        ("POST /__up HTTP/1.1\r\nHost: speed.cloudflare.com\r\n" +
+                            "Content-Length: ${body.size}\r\nConnection: close\r\n\r\n").toByteArray(),
+                    )
+                    write(body)
+                    flush()
+                }
+                val status = tls.getInputStream().bufferedReader().readLine().orEmpty()
+                status.startsWith("HTTP/")
+            }
+        } catch (ignored: IOException) {
+            false
+        } catch (ignored: RuntimeException) {
+            false
+        }
+    }
+
+    /** Opens a SOCKS5 CONNECT to [targetHost]:[targetPort] (domain form) through the listener. */
+    private fun socksConnect(
+        host: String,
+        port: Int,
+        targetHost: String,
+        targetPort: Int,
+        connectMs: Int,
+        readMs: Int,
+    ): Socket {
+        val socket = Socket()
+        try {
+            socket.connect(InetSocketAddress(host, port), connectMs)
+            socket.soTimeout = readMs
+            val out = socket.getOutputStream()
+            val input = socket.getInputStream()
+            out.write(byteArrayOf(5, 1, 0)); out.flush()
+            val method = ByteArray(2)
+            input.readFully(method)
+            if (method[0] != 5.toByte() || method[1] != 0.toByte()) throw IOException("The listener refused the greeting")
+            val name = targetHost.toByteArray(Charsets.US_ASCII)
+            out.write(
+                byteArrayOf(5, 1, 0, 3, name.size.toByte()) + name +
+                    byteArrayOf((targetPort shr 8).toByte(), targetPort.toByte()),
+            )
+            out.flush()
+            val head = ByteArray(4)
+            input.readFully(head)
+            if (head[1] != 0.toByte()) throw IOException("The tunnel could not reach the test server")
+            val skip = when (head[3].toInt()) {
+                1 -> 6
+                4 -> 18
+                3 -> input.read() + 2
+                else -> throw IOException("Unexpected SOCKS5 reply")
+            }
+            input.readFully(ByteArray(skip))
+            return socket
+        } catch (e: IOException) {
+            runCatching { socket.close() }
+            throw e
+        }
+    }
 
     private fun fetchTrace(
         host: String,
